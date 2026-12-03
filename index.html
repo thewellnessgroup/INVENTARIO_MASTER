@@ -1,0 +1,1502 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Inventario"><style>html{-webkit-text-size-adjust:100%}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#F2F5F3;color:#15201C;overflow-x:hidden}[hidden]{display:none!important}img{max-width:100%}</style></head><body>
+<title>Master de Inventario</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one-column phone app — sede header with progress, sticky controls (search, category chips, filter), photo rows, bottom sheets for detail / traslado / ítem / sede */
+:root{
+  --bg:#F2F5F3; --surface:#FFFFFF; --sunk:#E8EDEA; --fg:#15201C; --muted:#5E6B65; --line:#DAE1DD;
+  --accent:#0E7A5C; --accent-soft:#DDF1E9; --warn:#A8670F; --warn-soft:#FBEEDB; --danger:#B42318; --danger-soft:#FBE4E1; --info:#2456A6; --info-soft:#E2EAF8;
+  --scrim:rgba(10,16,14,.45);
+  --f-display:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  --f-body:"Inter","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1412; --surface:#172019; --sunk:#111915; --fg:#E5ECE8; --muted:#93A29B; --line:#28342F;
+  --accent:#3DBE92; --accent-soft:#163A2E; --warn:#E3A848; --warn-soft:#3A2C14; --danger:#F07167; --danger-soft:#3D1D1A; --info:#8AB4F8; --info-soft:#1B2A44;
+  --scrim:rgba(0,0,0,.6); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E1412; --surface:#172019; --sunk:#111915; --fg:#E5ECE8; --muted:#93A29B; --line:#28342F;
+  --accent:#3DBE92; --accent-soft:#163A2E; --warn:#E3A848; --warn-soft:#3A2C14; --danger:#F07167; --danger-soft:#3D1D1A; --info:#8AB4F8; --info-soft:#1B2A44;
+  --scrim:rgba(0,0,0,.6); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+body.locked{overflow:hidden}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:760px;margin:0 auto}
+button{font:inherit;color:inherit}
+.btn{font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:10px 14px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.btn.danger{color:var(--danger)}
+.btn.sm{padding:8px 11px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header.top{padding-block:16px 10px;display:flex;flex-direction:column;gap:12px}
+.sedebtn{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:left;cursor:pointer;width:100%}
+.sedebtn .t{min-width:0;flex:1}
+.eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1{font-family:var(--f-display);font-weight:700;font-size:26px;margin:2px 0 0;text-wrap:balance;line-height:1.1}
+.swap{flex:none;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 12px;display:flex;gap:6px;align-items:center}
+.swap svg{width:14px;height:14px}
+.progress{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
+.pct{font-family:var(--f-display);font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;grid-row:span 2;line-height:1}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.stats{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stats b{color:var(--fg);font-weight:600}
+.banner{font-size:12.5px;padding:8px 12px;border-radius:10px;background:var(--warn-soft);color:var(--fg)}
+.banner.ok{background:var(--accent-soft)}
+
+.controls{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px;border-bottom:1px solid var(--line)}
+.controls .wrap{display:flex;flex-direction:column;gap:8px}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-4px;padding-inline:4px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;cursor:pointer;display:flex;gap:6px;align-items:baseline}
+.chip small{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip[aria-pressed="true"] small{color:inherit;opacity:.75}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{font-size:13px;font-weight:600;border:0;background:transparent;color:var(--muted);padding:6px 4px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg)}
+
+.group{font-family:var(--f-display);font-weight:700;font-size:15px;padding:16px 0 6px;display:flex;justify-content:space-between;align-items:baseline}
+.group small{font-family:var(--f-body);font-weight:500;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.list{display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:44px 56px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 6px}
+.row.done{background:var(--accent-soft);border-color:transparent}
+.row.part{background:var(--warn-soft);border-color:transparent}
+.row.flash{animation:flash .9s}
+@keyframes flash{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+.box{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;padding:0;cursor:pointer}
+.box i{width:30px;height:30px;border-radius:8px;border:2px solid var(--muted);display:grid;place-items:center;opacity:.8}
+.row.done .box i{background:var(--accent);border-color:var(--accent);opacity:1}
+.row.part .box i{border-color:var(--warn);opacity:1}
+.box svg{width:18px;height:18px;opacity:0}
+.row.done .box svg{opacity:1}
+.box svg path{stroke:var(--surface)}
+.ph{width:56px;height:56px;border-radius:8px;background-color:var(--sunk);background-repeat:no-repeat;display:block;border:0;padding:0;cursor:pointer;overflow:hidden}
+.ph.none{display:grid;place-items:center;color:var(--muted);font-size:10px;text-align:center;line-height:1.1}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.info{min-width:0;display:flex;flex-direction:column;gap:1px;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.code{font-family:var(--f-mono);font-size:12px;letter-spacing:.02em}
+.code.none{font-family:var(--f-body);color:var(--muted);font-style:italic}
+.desc{font-weight:600;font-size:14px;overflow-wrap:anywhere;line-height:1.25}
+.meta{font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+.meta .sn{font-family:var(--f-mono)}
+.tag{display:inline-block;font-size:10.5px;font-weight:600;border-radius:4px;padding:1px 5px;margin-right:4px;vertical-align:1px}
+.tag.new{background:var(--info-soft);color:var(--info)}
+.tag.in{background:var(--accent-soft);color:var(--accent)}
+.tag.bad{background:var(--warn-soft);color:var(--warn)}
+.tag.dup{background:var(--danger-soft);color:var(--danger)}
+.tag.ed{background:var(--sunk);color:var(--muted)}
+.qty{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.qn{font-family:var(--f-display);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
+.qn small{font-family:var(--f-body);font-weight:500;font-size:12px;color:var(--muted)}
+.row.part .qn{color:var(--warn)}
+.stepper{display:flex;gap:4px}
+.step{width:34px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:18px;font-weight:600;line-height:1;cursor:pointer;display:grid;place-items:center}
+.empty{padding:32px 8px;text-align:center;color:var(--muted)}
+.empty .btn{margin-top:12px}
+
+footer.actions{display:flex;flex-direction:column;gap:12px;padding-block:20px 110px;margin-top:12px;border-top:1px solid var(--line)}
+footer .btns{display:flex;flex-wrap:wrap;gap:8px}
+footer h2{font-family:var(--f-display);font-size:15px;margin:6px 0 0}
+.note{font-size:12px;color:var(--muted)}
+.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.confirm span{flex:1 1 180px}
+textarea.out{width:100%;min-height:140px;font-family:var(--f-mono);font-size:12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:10px}
+.log{display:flex;flex-direction:column;gap:6px}
+.logi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
+.logi .d{font-weight:600;overflow-wrap:anywhere}
+.logi .m{font-size:12px;color:var(--muted);grid-column:1}
+.logi .btn{grid-row:span 2;padding:6px 10px;font-size:12.5px}
+.synclog{white-space:pre-wrap;font-family:var(--f-mono);font-size:11.5px;line-height:1.45;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:320px;overflow:auto;margin:0}
+.duplist{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.duplist span{font-family:var(--f-mono);font-size:12px}
+
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08);padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.dock .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:8px}
+.dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:12.5px;cursor:pointer;color:var(--fg);padding:6px 4px}
+.dock button svg{width:20px;height:20px}
+.dock button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.dock button.off{opacity:.55}
+.pick{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+.pick button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.pick button small{color:var(--muted);font-size:12px}
+.sel{display:flex;flex-direction:column;gap:6px}
+.seli{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--accent-soft);border-radius:10px;padding:8px 10px}
+.seli .d{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.seli .c{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.seli input{width:64px;font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.seli .rm{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:16px}
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
+.cnt div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.cnt b{display:block;font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
+.cnt span{font-size:11.5px;color:var(--muted)}
+.chkline{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.chkline input{width:20px;height:20px;margin-top:1px;flex:none}
+
+.sheet{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end}
+.sheet .scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet .panel{position:relative;background:var(--bg);border-radius:16px 16px 0 0;max-height:92vh;overflow:auto;padding-block:8px calc(20px + env(safe-area-inset-bottom,0px));width:100%;max-width:760px;margin:0 auto}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 8px}
+.sheet .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:10px}
+.sheet h3{font-family:var(--f-display);font-size:19px;margin:0;line-height:1.2;overflow-wrap:anywhere}
+.x{background:var(--surface);border:1px solid var(--line);border-radius:999px;width:36px;height:36px;flex:none;cursor:pointer;font-size:18px;line-height:1}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.photo{aspect-ratio:1;max-width:100%;border-radius:10px;background-color:var(--sunk);background-repeat:no-repeat;display:grid;place-items:center;color:var(--muted);font-size:12px;overflow:hidden}
+.photo img{width:100%;height:100%;object-fit:contain;display:block}
+.photo.big{grid-column:1/-1;aspect-ratio:auto;height:min(70vh,420px)}
+dl.fields{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0;font-size:14px}
+dl.fields dt{color:var(--muted);font-size:12.5px}
+dl.fields dd{margin:0;overflow-wrap:anywhere;font-weight:500}
+dl.fields dd.mono{font-family:var(--f-mono);font-size:13px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.hist{margin-top:18px}
+.hist h4{font-family:var(--f-display);font-size:15px;margin:0 0 8px}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.tli{position:relative;font-size:13.5px}
+.tli::before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--muted)}
+.tli.k-alta::before,.tli.k-base::before{border-color:var(--info);background:var(--info)}
+.tli.k-traslado::before{border-color:var(--accent);background:var(--accent)}
+.tli.k-edicion::before{border-color:var(--warn);background:var(--warn)}
+.tli.k-anulacion::before,.tli.k-baja::before,.tli.k-deshacer::before{border-color:var(--danger)}
+.tli .tt{font-weight:600;overflow-wrap:anywhere}
+.tli .tb{color:var(--fg);font-size:12.5px;overflow-wrap:anywhere;margin-top:2px}
+.tli .tb s{color:var(--muted)}
+.tli .tm{color:var(--muted);font-size:12px;margin-top:2px}
+.tlimgs{display:flex;gap:6px;margin-top:6px}
+.tlimgs img{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--sunk)}
+.tli.k-reactivacion::before{border-color:var(--accent)}
+.row.baja{grid-template-columns:56px minmax(0,1fr) auto;padding-left:10px;background:var(--sunk);border-style:dashed}
+.tag.off{background:var(--danger-soft);color:var(--danger)}
+.bajabox{background:var(--danger-soft);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0}
+.bajabox b{color:var(--danger)}
+.ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:10px}
+.ask span{flex:1 1 180px}
+form.f{display:flex;flex-direction:column;gap:12px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld label{font-size:12.5px;font-weight:600;color:var(--muted)}
+.fld input,.fld select,.fld textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%;min-width:0}
+.fld input.mono{font-family:var(--f-mono);font-size:15px}
+.fld input[aria-invalid="true"]{border-color:var(--danger)}
+.coderow{display:flex;gap:6px}
+.coderow input{flex:1}
+.coderow .btn{flex:none;padding:8px 10px;font-size:12.5px}
+.chk{font-size:12.5px;min-height:1.2em}
+.chk.ok{color:var(--accent)}
+.chk.bad{color:var(--danger)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.prev{display:flex;gap:8px;flex-wrap:wrap}
+.prev img{width:72px;height:72px;object-fit:cover;border-radius:8px}
+.err{color:var(--danger);font-size:13px}
+.sedelist{display:flex;flex-direction:column;gap:4px}
+.sedelist h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}
+.sedeopt{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 12px;cursor:pointer;text-align:left;width:100%}
+.sedeopt[aria-current="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sedeopt span{font-weight:600}
+.sedeopt small{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sedeadd{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;border:1px dashed var(--accent);color:var(--accent);background:transparent;border-radius:10px;padding:11px 12px;font-weight:600;cursor:pointer}
+.sedeadd svg{width:16px;height:16px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);opacity:0;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13.5px;font-weight:500;transition:.2s;z-index:40;max-width:calc(100% - 32px);pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{background:var(--danger);color:#fff}
+.loading{padding:40px 0;text-align:center;color:var(--muted)}
+@media (max-width:380px){.row{grid-template-columns:40px 48px minmax(0,1fr) auto;gap:8px}.ph{width:48px;height:48px}.two{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.photos{grid-template-columns:1fr!important}.photo.hd{aspect-ratio:auto;height:auto;display:block;background:var(--sunk)}.photo.hd img{width:100%;height:auto;max-height:80vh;object-fit:contain}</style>
+
+<div class="wrap">
+  <header class="top">
+    <button class="sedebtn" type="button" id="sedeBtn" aria-label="Cambiar de sede">
+      <div class="t"><div class="eyebrow" id="sedeEyebrow">Wellness Group · Activos</div><h1 id="sedeName">Cargando…</h1></div>
+      <span class="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Sede</span>
+    </button>
+    <div class="progress">
+      <div class="pct" id="pct">0%</div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="stats" id="stats">&nbsp;</div>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+  </header>
+</div>
+
+<div class="controls">
+  <div class="wrap">
+    <form class="search" id="searchForm" autocomplete="off">
+      <input id="q" type="search" placeholder="Buscar o escanear código / serie (Enter marca)" enterkeyhint="done" aria-label="Buscar o escanear">
+    </form>
+    <div class="chips" id="chips" role="toolbar" aria-label="Categorías"></div>
+    <div class="seg" role="group" aria-label="Filtro">
+      <button type="button" data-f="pend">Pendientes</button>
+      <button type="button" data-f="all" aria-pressed="true">Todos</button>
+      <button type="button" data-f="done">Revisados</button>
+      <button type="button" data-f="bajas" id="segBajas">Bajas</button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div id="list"><div class="loading">Cargando inventario…</div></div>
+  <footer class="actions">
+    <div class="btns">
+      <button class="btn primary" type="button" id="xlsBtn">Descargar Excel de la sede</button>
+      <button class="btn" type="button" id="copyBtn">Copiar faltantes</button>
+      <button class="btn" type="button" id="copyChanges">Copiar cambios para Excel</button>
+      <button class="btn danger" type="button" id="resetBtn">Reiniciar conteo</button>
+      <button class="btn danger" type="button" id="delSedeBtn" hidden>Eliminar sede</button>
+    </div>
+    <div class="confirm" id="confirmBox" hidden>
+      <span id="confirmText">¿Continuar?</span>
+      <button class="btn danger" type="button" id="resetYes">Sí, continuar</button>
+      <button class="btn" type="button" id="resetNo">Cancelar</button>
+    </div>
+    <textarea class="out" id="out" readonly hidden aria-label="Texto para copiar"></textarea>
+    <h2>Conteos guardados</h2>
+    <div class="log" id="countList"><div class="note">Todavía no se ha guardado ningún conteo en esta sede.</div></div>
+    <p class="note">El historial completo de cada activo (alta, ediciones, traslados, conteos) está dentro de su ficha: toca el ítem para verlo.</p>
+    <div id="syncBox" hidden>
+      <h2>Sincronizar carpetas</h2>
+      <p class="note">Actualiza los Excel originales de cada sede en OneDrive con todo lo registrado aquí: ítems nuevos, ediciones, traslados, bajas con foto y conteos. Funciona desde la app de escritorio de Claude en la PC que tiene las carpetas.</p>
+      <div class="btns"><button class="btn primary" type="button" id="syncBtn">Sincronizar carpetas</button></div>
+      <pre class="synclog" id="syncLog" hidden></pre>
+    </div>
+    <div id="offBox" hidden>
+      <h2>Versión sin sesión</h2>
+      <p class="note">Los cambios (sedes, ítems, ediciones, traslados, bajas, conteos y fotos) se guardan solo en este dispositivo y navegador. Exporta el archivo y envíalo para consolidarlo en las carpetas de OneDrive. No borres los datos del navegador sin exportar antes.</p>
+      <div class="fld"><label for="offName">Tu nombre (queda en el historial) *</label><input id="offName" type="text" maxlength="60" placeholder="Nombre y apellido"></div>
+      <div class="btns"><button class="btn primary" type="button" id="expBtn">Exportar cambios</button><button class="btn" type="button" id="impBtn">Importar archivo</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+    </div>
+    <div id="dupBox" hidden><h2>Códigos repetidos heredados</h2><p class="note">Vienen de los Excel originales; corrígelos con "Editar" en cada ítem. Los códigos nuevos o editados nunca pueden repetirse.</p><div class="duplist" id="dupList"></div></div>
+    <p class="note">Fuente: Excel y fotos de cada sede en OneDrive (ACTIVOS WELLNESS GRP). Sedes nuevas, ítems nuevos, ediciones, conteo y traslados se guardan en línea y los ve todo el que tenga el enlace. El código de cada activo es único en todas las sedes.</p>
+  </footer>
+</main>
+
+<nav class="dock" aria-label="Acciones"><div class="in">
+  <button type="button" id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo ítem</button>
+  <button type="button" id="trasBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Traslado</button>
+  <button type="button" id="saveCountBtn" class="primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Guardar conteo</button>
+</div></nav>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel"><div class="wrap"><div class="grab"></div><div id="sheetBody"></div></div></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>window.OFFLINE={noPhotos:false,files:{"data/sedes.json":[{"id":"1","num":"1","n":"Granados","marca":"Smart Fit","count":271,"file":"data/s1.json"},{"id":"2","num":"2","n":"Portal","marca":"Smart Fit","count":259,"file":"data/s2.json"},{"id":"3","num":"3","n":"Calderon","marca":"Smart Fit","count":218,"file":"data/s3.json"},{"id":"4","num":"4","n":"Quicentro Sur","marca":"Smart Fit","count":256,"file":"data/s4.json"},{"id":"5","num":"5","n":"Occidental","marca":"Smart Fit","count":300,"file":"data/s5.json"},{"id":"6","num":"6","n":"San Bartolo","marca":"Smart Fit","count":256,"file":"data/s6.json"},{"id":"7","num":"7","n":"Megakywi","marca":"Smart Fit","count":252,"file":"data/s7.json"},{"id":"8","num":"8","n":"Plataforma","marca":"Smart Fit","count":307,"file":"data/s8.json"},{"id":"9","num":"9","n":"Recreo","marca":"Smart Fit","count":281,"file":"data/s9.json"},{"id":"10","num":"10","n":"Titan","marca":"Smart Fit","count":265,"file":"data/s10.json"},{"id":"11","num":"11","n":"Solanda","marca":"Smart Fit","count":241,"file":"data/s11.json"},{"id":"15","num":"15","n":"Megamaxi","marca":"Smart Fit","count":309,"file":"data/s15.json"},{"id":"16","num":"16","n":"San Gabriel","marca":"Smart Fit","count":275,"file":"data/s16.json"},{"id":"17","num":"17","n":"Parque Cumbaya","marca":"Smart Fit","count":246,"file":"data/s17.json"},{"id":"19","num":"19","n":"Ventura Mall","marca":"Smart Fit","count":305,"file":"data/s19.json"},{"id":"23","num":"23","n":"Malteria","marca":"Smart Fit","count":226,"file":"data/s23.json"},{"id":"24","num":"24","n":"Mall de los Andres","marca":"Smart Fit","count":255,"file":"data/s24.json"},{"id":"25","num":"25","n":"Mall del Pacifico","marca":"Smart Fit","count":337,"file":"data/s25.json"},{"id":"26","num":"26","n":"Wayra Plaza","marca":"Smart Fit","count":244,"file":"data/s26.json"},{"id":"27","num":"27","n":"San Marino","marca":"Smart Fit","count":324,"file":"data/s27.json"},{"id":"28","num":"28","n":"Mall del Sol","marca":"Smart Fit","count":309,"file":"data/s28.json"},{"id":"29","num":"29","n":"Mall del Norte","marca":"Smart Fit","count":241,"file":"data/s29.json"},{"id":"30","num":"30","n":"City Mall","marca":"Smart Fit","count":274,"file":"data/s30.json"},{"id":"31","num":"31","n":"The View","marca":"Smart Fit","count":297,"file":"data/s31.json"},{"id":"32","num":"32","n":"9 de Octubre","marca":"Smart Fit","count":231,"file":"data/s32.json"},{"id":"33","num":"33","n":"Bomboli","marca":"Smart Fit","count":263,"file":"data/s33.json"},{"id":"12","num":"12","n":"Quicentro Norte","marca":"Phisique","count":319,"file":"data/s12.json"},{"id":"13","num":"13","n":"Jardin Botanico","marca":"Phisique","count":186,"file":"data/s13.json"},{"id":"14","num":"14","n":"Plaza las Americas","marca":"Phisique","count":302,"file":"data/s14.json"},{"id":"18","num":"18","n":"Dann Carlton","marca":"Phisique","count":308,"file":"data/s18.json"},{"id":"21","num":"21","n":"Paseo San Francisco","marca":"Phisique","count":382,"file":"data/s21.json"},{"id":"22","num":"22","n":"Swissotel","marca":"Phisique","count":349,"file":"data/s22.json"},{"id":"20","num":"20","n":"Oficinas","marca":"TWG","count":98,"file":"data/s20.json"}]}};if("serviceWorker" in navigator && location.protocol==="https:"){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
+<script type="text/plain" id="mdi-app">
+const CAT_ORDER = ["TECNOLOGIA","CARDIO","MUSCULACION","PESO LIBRE","ACCESORIOS"];
+const CAT_LABEL = {"TECNOLOGIA":"Tecnología","CARDIO":"Cardio","MUSCULACION":"Musculación","PESO LIBRE":"Peso libre","ACCESORIOS":"Accesorios","OTROS":"Otros"};
+const CAT_PREFIX = {"TECNOLOGIA":"TEC","CARDIO":"CAR","MUSCULACION":"MUS","PESO LIBRE":"PES","ACCESORIOS":"ACC"};
+const MARCAS = ["Smart Fit","Phisique","TWG"];
+const catLabel = k => CAT_LABEL[k] || (k ? k.charAt(0) + k.slice(1).toLowerCase() : "Otros");
+const catPrefix = k => CAT_PREFIX[k] || (norm(k).replace(/[^A-Z]/g,"").slice(0,3) || "ACT");
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const cap = s => s ? s.charAt(0) + s.slice(1).toLowerCase() : "";
+const fmtDate = iso => { try { return new Date(iso).toLocaleString("es-EC",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}); } catch(e){ return iso; } };
+const CHECK = '<svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const nowISO = () => new Date().toISOString();
+/* offline build: window.OFFLINE = { noPhotos, files: {"data/…": json} } is injected by build_offline.ps1 */
+const OFFLINE = window.OFFLINE || null;
+const NO_PHOTOS = !!(OFFLINE && OFFLINE.noPhotos);
+const LOCAL_BLOBS = {};
+let LOCAL = null;
+const blobSrc = id => OFFLINE ? (LOCAL_BLOBS[id] || "") : "/_blob/" + id;
+async function getJSON(path){ if (window.MDI_GET) { const v = await window.MDI_GET(path); if (v !== undefined) return v; } if (OFFLINE && OFFLINE.files && OFFLINE.files[path]) return OFFLINE.files[path]; const r = await fetch(path); if (!r.ok) throw new Error(r.status); return r.json(); }
+
+/* ---------- codes: one key per asset, everywhere ---------- */
+// "TEC 0001560", "TEC-0001560" and "tec1560" are the same code.
+function codeKey(c){
+  const u = norm(c); if (!u || u === "SN" || u === "NA" || u === "N") return "";
+  const m = u.match(/^([A-Z]+)0*(\d+)$/); return m ? m[1] + (m[2] || "0") : u;
+}
+const CODE_RE = /^([A-Z]{2,5})\s*-?\s*(\d{1,9})$/;
+function fmtCode(c){ const m = String(c||"").trim().toUpperCase().match(CODE_RE); return m ? `${m[1]} ${m[2].replace(/^0+(?=\d)/,"").padStart(7,"0")}` : String(c||"").trim().toUpperCase(); }
+
+/* ---------- state ---------- */
+let STATIC_SEDES = [], DYN_SEDES = [], SEDES = [], SEDE = null, BASE = null;   // BASE: {items, sprites}
+const baseCache = {};
+let STATIC_CODES = {};                               // key -> [[sedeId, itemId, desc], ...]
+let checks = {};                                     // itemId -> found count (current sede)
+let moves = [], newItems = [], EDITS = {}, CLAIMS = {}, bajas = [];
+const BAJA = "__BAJA";   // pseudo-sede where decommissioned units go
+const MOTIVOS = ["Daño irreparable","Obsolescencia","Pérdida o robo","Donación","Venta","Otro"];
+let cat = "ALL", filter = "all", query = "";
+let db = null, user = null, assets = null, downloads = null, myId = null, canWrite = true, dbReady = false;
+let unsubChecks = null;
+const local = { get(k,d){ try{ const v = localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+const baseSedeOf = id => { const m = /^S([^-]+)-/.exec(id||""); return m ? m[1] : null; };
+
+/* ---------- code ownership (who holds each code right now) ---------- */
+let OWNERS = new Map(), DUP_KEYS = new Set();
+function rebuildOwners(){
+  const map = new Map();
+  const add = (key, o) => { if (!key) return; const a = map.get(key); if (a) { if (!a.some(x => x.item === o.item)) a.push(o); } else map.set(key, [o]); };
+  for (const key in STATIC_CODES){
+    for (const [sid, item, d] of STATIC_CODES[key]){
+      const ed = EDITS[item];
+      if (ed && ed.c !== undefined && codeKey(ed.c) !== key) continue;   // code was changed away
+      add(key, { sid, item, d: (ed && ed.d) || d });
+    }
+  }
+  for (const id in EDITS){ const ed = EDITS[id]; if (ed.c !== undefined) add(codeKey(ed.c), { sid: ed.sede || baseSedeOf(id), item: id, d: ed.d || id }); }
+  for (const n of newItems) add(codeKey(n.c), { sid: n.sede, item: n.id, d: n.d });
+  OWNERS = map; DUP_KEYS = new Set([...map].filter(([,a]) => a.length > 1).map(([k]) => k));
+}
+function conflictFor(key, selfItem){
+  if (!key) return null;
+  const a = (OWNERS.get(key) || []).filter(o => o.item !== selfItem);
+  if (a.length) return a[0];
+  const cl = CLAIMS[key]; if (claimActive(cl, key) && cl.item !== selfItem) return { sid: cl.sede, item: cl.item, d: cl.d || "" };
+  return null;
+}
+// a claim counts while it is fresh (someone is saving right now) or while its item really holds the code
+function claimActive(cl, key){
+  if (!cl || !cl.item) return false;
+  if (Date.now() - Date.parse(cl.at || 0) < 90000) return true;
+  if (cl.item.startsWith("N-")) return newItems.some(n => n.id === cl.item && codeKey(n.c) === key);
+  const ed = EDITS[cl.item]; return !!(ed && codeKey(ed.c) === key);
+}
+function nextCode(prefix){
+  let max = 0;
+  const scan = key => { if (key.startsWith(prefix)){ const n = key.slice(prefix.length); if (/^\d+$/.test(n)) max = Math.max(max, +n); } };
+  OWNERS.forEach((_, k) => scan(k)); Object.keys(CLAIMS).forEach(scan);
+  let n = max + 1; while (conflictFor(prefix + n)) n++;
+  return `${prefix} ${String(n).padStart(7,"0")}`;
+}
+// claim a code doc under a short lease so two people can't take the same code at once
+async function claimCode(key, item, sid, d){
+  const ref = db.doc("codes/" + key);
+  const r = await ref.acquire({ holder: (myId || "anon") + ":" + item, ttlMs: 8000 });
+  if (!r.acquired) throw { msg: "Otra persona está registrando ese código en este momento. Espera unos segundos e inténtalo de nuevo." };
+  const g = await ref.get();
+  const cur = g.exists ? g.data() : null;
+  if (cur && cur.item !== item && claimActive(cur, key)) throw { msg: `El código ya está asignado en ${sedeName(cur.sede)} (${cur.d || cur.item}).` };
+  const c = conflictFor(key, item); if (c) throw { msg: `El código ya existe en ${sedeName(c.sid)}: ${c.d}.` };
+  await ref.set({ item, sede: sid, d, at: nowISO(), by: myId || "" });
+}
+async function releaseCode(key, item){
+  if (!key) return;
+  try { const ref = db.doc("codes/" + key); const g = await ref.get(); if (g.exists && g.data().item === item) await ref.delete(); } catch(e) {}
+}
+
+/* ---------- photos (sprites) ---------- */
+function spriteStyle(sprites, ref){
+  if (!ref || NO_PHOTOS) return "";
+  const sp = sprites[ref[0]]; if (!sp) return "";
+  const col = ref[1] % sp.cols, row = Math.floor(ref[1] / sp.cols);
+  const x = sp.cols > 1 ? col/(sp.cols-1)*100 : 0, y = sp.rows > 1 ? row/(sp.rows-1)*100 : 0;
+  return `background-image:url('${sp.f}');background-size:${sp.cols*100}% ${sp.rows*100}%;background-position:${x}% ${y}%`;
+}
+function hdSrc(it, n){ const sid = baseSedeOf(it.i) || it.origin; return `fotos/s${encodeURIComponent(sid)}/${encodeURIComponent(it.hf || it.i)}-${n}.enc`; }
+function photoHTML(it, idx, cls){
+  if (!(it.fotos && it.fotos[idx]) && it.h && idx < it.h){
+    if (cls === "ph"){ const sid = baseSedeOf(it.i) || it.origin; return `<div class="ph"><img loading="lazy" decoding="async" alt="" data-enc="fotos/s${encodeURIComponent(sid)}/t/${encodeURIComponent(it.hf || it.i)}.enc"></div>`; }
+    const src = hdSrc(it, idx + 1);
+    return `<a class="${cls} hd" href="#" target="_blank" rel="noopener" aria-label="Abrir foto ${idx + 1} en pantalla completa"><img loading="lazy" decoding="async" alt="Foto ${idx + 1} del activo" data-enc="${esc(src)}"></a>`;
+  }
+  if (it.fotos && it.fotos[idx]) return `<div class="${cls}"><img loading="lazy" alt="" src="${esc(blobSrc(it.fotos[idx]))}"></div>`;
+  const ref = !NO_PHOTOS && it.p && it.p[idx];
+  if (!ref) return `<div class="${cls} none">${idx===0?"Sin foto":"Sin 2ª foto"}</div>`;
+  return `<div class="${cls}" data-bg="${esc(spriteStyle(it.sprites, ref))}"></div>`;
+}
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting){ const el = e.target; el.setAttribute("style", el.dataset.bg); delete el.dataset.bg; io.unobserve(el); }
+}), {rootMargin:"300px 0px"}) : null;
+function hydrate(root){ root.querySelectorAll("[data-bg]").forEach(el => { if (io) io.observe(el); else { el.setAttribute("style", el.dataset.bg); delete el.dataset.bg; } }); }
+
+/* ---------- inventory of current sede ---------- */
+const EDIT_FIELDS = ["k","c","d","m","mo","s","u","e","o"];
+function applyEdit(it){
+  const ed = EDITS[it.i]; if (!ed) return it;
+  const o = { ...it, edited: true };
+  EDIT_FIELDS.forEach(f => { if (ed[f] !== undefined) o[f] = ed[f]; });
+  if (ed.fotos && ed.fotos.length) o.fotos = ed.fotos;
+  return o;
+}
+function locations(){            // itemId -> {sedeId: qty}
+  const loc = {};
+  const evs = [...moves, ...bajas.map(b => ({ item:b.item, from:b.sede, to:BAJA, qty:b.qty, at:b.at, origin:b.origin, q0:b.q0 }))];
+  const sorted = evs.sort((a,b) => (a.at||"").localeCompare(b.at||""));
+  for (const m of sorted){
+    if (!loc[m.item]) loc[m.item] = { [m.origin || m.from]: m.q0 ?? m.qty };
+    const L = loc[m.item]; const n = Math.min(m.qty, L[m.from] || 0);
+    L[m.from] = (L[m.from]||0) - n; L[m.to] = (L[m.to]||0) + n;
+  }
+  return loc;
+}
+let ITEMS = [];
+function buildItems(){
+  if (!BASE || !SEDE) { ITEMS = []; return; }
+  const loc = locations(), sid = SEDE.id, out = [], seen = new Set();
+  for (const it0 of BASE.items){
+    const ed = EDITS[it0.i]; const q0 = ed && ed.q ? ed.q : it0.q;
+    const L = loc[it0.i]; const q = L ? (L[sid]||0) : q0;
+    if (q > 0) out.push(applyEdit({...it0, q, q0, sprites: BASE.sprites, origin: sid}));
+    seen.add(it0.i);
+  }
+  for (const n of newItems){
+    const L = loc[n.id]; const q = L ? (L[sid]||0) : (n.sede === sid ? n.q : 0);
+    if (q > 0){ out.push({ i:n.id, k:n.k||"OTROS", c:n.c||"", d:n.d, m:n.m, mo:n.mo, s:n.s, u:n.u, e:n.e, o:n.o, q, q0:n.q, fotos:n.fotos||[], isNew:true, origin:n.sede, by:n.by, at:n.at, docId:n.docId, edited: !!n.editedAt }); seen.add(n.id); }
+  }
+  // items moved in from another sede (snapshot stored on the move)
+  const lastSnap = {};
+  for (const m of moves) if (m.snap) lastSnap[m.item] = m;
+  for (const id in loc){
+    if (seen.has(id)) continue;
+    const q = loc[id][sid] || 0; if (q <= 0) continue;
+    const m = lastSnap[id]; if (!m) continue;
+    const s = m.snap;
+    const nw = newItems.find(n => n.id === id);
+    const fresh = nw ? { k:nw.k, c:nw.c, d:nw.d, m:nw.m, mo:nw.mo, s:nw.s, u:nw.u, e:nw.e, o:nw.o, fotos:nw.fotos||[] } : {};
+    out.push(applyEdit({ ...s, ...fresh, i:id, q, sprites: s.spf ? { ...(s.spf) } : {}, movedIn:true, origin:m.origin || s.origin, fotos:(fresh.fotos||s.fotos||[]), isNew: !!nw, docId: nw && nw.docId }));
+  }
+  ITEMS = out;
+}
+const got = it => Math.min(checks[it.i] || 0, it.q);
+const status = it => { const g = got(it); return g >= it.q ? "done" : g > 0 ? "part" : "pend"; };
+const sedeName = id => (SEDES.find(s => s.id === id) || {n: id || "otra sede"}).n;
+const hasMoves = id => moves.some(m => m.item === id) || bajas.some(b => b.item === id);
+const bajasHere = () => SEDE ? bajas.filter(b => b.sede === SEDE.id).sort((a,b) => (b.at||"").localeCompare(a.at||"")) : [];
+function bajaRowHTML(b){
+  const s = b.snap || {};
+  const ph = b.fotos && b.fotos[0] ? `<div class="ph"><img loading="lazy" alt="" src="${esc(blobSrc(b.fotos[0]))}"></div>` : `<div class="ph none">Sin foto</div>`;
+  return `<div class="row baja" data-baja="${esc(b.docId)}">
+    <button class="ph-wrap" type="button" style="border:0;padding:0;background:none" aria-label="Ver baja">${ph}</button>
+    <button class="info" type="button">${s.c ? `<span class="code">${esc(s.c)}</span>` : `<span class="code none">Sin código</span>`}<span class="desc"><span class="tag off">Baja</span>${esc(s.d || b.item)}</span><span class="meta">${esc(b.motivo)} · ${fmtDate(b.at)}</span></button>
+    <div class="qty"><div class="qn">${b.qty > 1 ? `×${b.qty}` : "1"}</div></div></div>`;
+}
+
+/* ---------- render ---------- */
+function rowHTML(it){
+  const st = status(it), g = got(it);
+  const code = it.c ? `<span class="code">${esc(it.c)}</span>` : `<span class="code none">Sin código</span>`;
+  const tags = (it.isNew?'<span class="tag new">Nuevo</span>':'') + (it.movedIn?`<span class="tag in">De ${esc(sedeName(it.origin))}</span>`:'') + (it.edited && !it.isNew?'<span class="tag ed">Editado</span>':'') + (DUP_KEYS.has(codeKey(it.c))?'<span class="tag dup">Código repetido</span>':'') + (/MAL/.test(it.e||"")?'<span class="tag bad">Mal estado</span>':'');
+  const meta = [it.s && it.s !== "S/N" ? `S/N <span class="sn">${esc(it.s)}</span>` : "", esc(cap(it.u))].filter(Boolean).join(" · ");
+  const qty = it.q > 1
+    ? `<div class="qn">${g}<small> / ${it.q}</small></div><div class="stepper"><button class="step" type="button" data-act="dec" aria-label="Restar uno">−</button><button class="step" type="button" data-act="inc" aria-label="Sumar uno">+</button></div>`
+    : `<div class="qn">1</div>`;
+  return `<div class="row ${st==="pend"?"":st}" data-id="${esc(it.i)}">
+    <button class="box" type="button" data-act="toggle" role="checkbox" aria-checked="${st==="done"?"true":st==="part"?"mixed":"false"}" aria-label="Marcar ${esc(it.d)}"><i>${CHECK}</i></button>
+    <button class="ph-wrap" type="button" data-act="open" style="border:0;padding:0;background:none" aria-label="Ver foto y detalle">${photoHTML(it,0,"ph")}</button>
+    <button class="info" type="button" data-act="open">${code}<span class="desc">${tags}${esc(it.d)}</span><span class="meta">${meta}</span></button>
+    <div class="qty">${qty}</div></div>`;
+}
+function catsPresent(){ const ks = [...new Set(ITEMS.map(i => i.k))]; return ks.sort((a,b) => (CAT_ORDER.indexOf(a)+1||99) - (CAT_ORDER.indexOf(b)+1||99)); }
+function catStats(k){ const xs = k==="ALL" ? ITEMS : ITEMS.filter(i => i.k===k); return { done: xs.filter(i => status(i)==="done").length, total: xs.length }; }
+function visible(){
+  const nq = norm(query), tq = query.trim().toUpperCase();
+  return ITEMS.filter(it => {
+    if (cat !== "ALL" && it.k !== cat) return false;
+    const st = status(it);
+    if (filter==="pend" && st==="done") return false;
+    if (filter==="done" && st==="pend") return false;
+    if (tq){ const hay = (it.d||"").toUpperCase().includes(tq) || (nq && (norm(it.c).includes(nq) || norm(it.b).includes(nq) || norm(it.s).includes(nq))) || (it.u||"").toUpperCase().includes(tq) || (it.m||"").toUpperCase().includes(tq); if (!hay) return false; }
+    return true;
+  });
+}
+function renderSummary(){
+  const n = ITEMS.length, done = ITEMS.filter(i => status(i)==="done").length;
+  const units = ITEMS.reduce((a,i)=>a+i.q,0), ug = ITEMS.reduce((a,i)=>a+got(i),0);
+  $("pct").textContent = (n ? Math.floor(done/n*100) : 0) + "%";
+  $("barFill").style.width = (n ? done/n*100 : 0) + "%";
+  $("stats").innerHTML = `<b>${done}</b> de ${n} líneas completas · <b>${ug}</b> de ${units} unidades`;
+}
+function renderChips(){
+  const ks = catsPresent(); if (cat !== "ALL" && !ks.includes(cat)) cat = "ALL";
+  $("chips").innerHTML = ["ALL", ...ks].map(k => { const s = catStats(k); return `<button type="button" class="chip" data-k="${esc(k)}" aria-pressed="${cat===k}">${k==="ALL"?"Todas":esc(catLabel(k))} <small>${s.done}/${s.total}</small></button>`; }).join("");
+}
+function renderList(){
+  if (!BASE){ $("list").innerHTML = `<div class="loading">Cargando inventario…</div>`; return; }
+  const bh = bajasHere(); $("segBajas").textContent = bh.length ? `Bajas (${bh.length})` : "Bajas";
+  if (filter === "bajas"){
+    const tq = query.trim().toUpperCase(), nq = norm(query);
+    const xs = bh.filter(b => { const s = b.snap || {}; return !tq || (s.d||"").toUpperCase().includes(tq) || (nq && norm(s.c).includes(nq)) || (b.motivo||"").toUpperCase().includes(tq); });
+    $("list").innerHTML = xs.length ? `<div class="group">Dados de baja en ${esc(SEDE.n)}<small>${xs.length}</small></div><div class="list">${xs.map(bajaRowHTML).join("")}</div>` : `<div class="empty">No hay activos dados de baja en esta sede.</div>`;
+    return;
+  }
+  if (!ITEMS.length){ $("list").innerHTML = `<div class="empty">Esta sede todavía no tiene activos.${canWrite && db ? `<br><button class="btn primary" type="button" data-act="add-empty">Agregar el primer ítem</button>` : ""}</div>`; return; }
+  const rows = visible();
+  if (!rows.length){ $("list").innerHTML = `<div class="empty">${filter==="pend"?"No hay pendientes en esta vista.":"No hay ítems que coincidan."}</div>`; return; }
+  const ks = cat==="ALL" ? catsPresent() : [cat];
+  let html = "";
+  for (const k of ks){ const g = rows.filter(r => r.k===k); if (!g.length) continue; const s = catStats(k);
+    html += `<div class="group" data-k="${esc(k)}">${esc(catLabel(k))}<small>${s.done}/${s.total} completas</small></div><div class="list">${g.map(rowHTML).join("")}</div>`; }
+  $("list").innerHTML = html; hydrate($("list"));
+}
+function renderLog(){
+  if (!SEDE) return;
+  const sid = SEDE.id;
+  // legacy duplicates (from the original spreadsheets)
+  const dups = [...DUP_KEYS].map(k => OWNERS.get(k)).filter(a => a && a.some(o => o.sid === sid));
+  $("dupBox").hidden = !dups.length;
+  $("dupList").innerHTML = dups.map(a => `<div><span>${esc(a[0].d)}</span> — ${a.map(o => esc(sedeName(o.sid))).join(", ")} (${a.length} veces)</div>`).join("");
+  $("delSedeBtn").hidden = !(SEDE.dyn && canWrite && db);
+  renderCounts();
+}
+async function fillNames(root){
+  if (!user) return;
+  const els = [...root.querySelectorAll("[data-uid]")]; const ids = [...new Set(els.map(e => e.dataset.uid).filter(Boolean))];
+  if (!ids.length) return;
+  try { const ps = await user.profiles(ids); els.forEach(e => { const p = ps && ps[e.dataset.uid]; e.textContent = (p && p.name) || "Alguien"; }); } catch(e) {}
+}
+function renderAll(){ rebuildOwners(); buildItems(); renderSummary(); renderChips(); renderList(); renderLog(); }
+function refreshRow(id){
+  const it = ITEMS.find(i => i.i===id); const el = document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
+  if (it && el){ const t = document.createElement("div"); t.innerHTML = rowHTML(it); const nr = t.firstElementChild; el.replaceWith(nr); hydrate(nr); }
+  renderSummary(); renderChips();
+  document.querySelectorAll(".group").forEach(g => { const s = catStats(g.dataset.k); const sm = g.querySelector("small"); if (sm) sm.textContent = `${s.done}/${s.total} completas`; });
+}
+let toastT;
+function toast(msg, err){ const t = $("toast"); t.textContent = msg; t.className = "toast show" + (err?" err":""); clearTimeout(toastT); toastT = setTimeout(() => t.className = "toast", 2800); }
+
+/* ---------- item history (traceability follows the item, whatever sede it is in) ---------- */
+// one document per item: hist/<itemId> = { item, e: { <eventId>: event } } — merged with update, so writers never overwrite each other's events
+const histQ = {};
+function addHist(id, ev){
+  if (!db || !id) return Promise.resolve();
+  const eid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const body = { ...ev, at: nowISO(), by: myId || "" };
+  const run = async () => {
+    const ref = db.doc("hist/" + id);
+    try { await ref.update({ e: { [eid]: body } }); }
+    catch(e){ if (e && e.code === "invalid_argument"){ const g = await ref.get(); if (g.exists) throw e; await ref.set({ item: id, e: { [eid]: body } }); } else throw e; }
+  };
+  histQ[id] = (histQ[id] || Promise.resolve()).then(run).catch(() => {});   // one write at a time per item
+  return histQ[id];
+}
+const FIELD_LABEL = {k:"Categoría", c:"Código", d:"Descripción", m:"Marca", mo:"Modelo", s:"N.º de serie", u:"Ubicación", e:"Estado", o:"Observaciones", q:"Cantidad"};
+function diffFields(before, after){
+  const ch = {};
+  for (const f of Object.keys(FIELD_LABEL)){ if (!(f in after)) continue; const a = before[f] ?? "", b = after[f] ?? ""; if (String(a) !== String(b)) ch[f] = [a, b]; }
+  return ch;
+}
+function evHTML(ev){
+  const S = id => esc(sedeName(id));
+  let title = "", body = "";
+  switch (ev.t){
+    case "base": title = `Registrado en el levantamiento · ${S(ev.sede)}`; body = "Datos y fotos del Excel original de la sede."; break;
+    case "alta": title = `Alta como ítem nuevo · ${S(ev.sede)}`; body = [ev.c ? `Código ${esc(ev.c)}` : "Sin código", ev.q > 1 ? `Cantidad ${ev.q}` : "", ev.e ? cap(ev.e) : ""].filter(Boolean).join(" · "); break;
+    case "edicion": title = `Edición · ${S(ev.sede)}`; body = Object.entries(ev.ch || {}).map(([f, [a, b]]) => `${esc(FIELD_LABEL[f] || f)}: <s>${esc(a || "—")}</s> → <b>${esc(b || "—")}</b>`).concat(ev.fotos ? ["Fotos reemplazadas"] : []).join("<br>") || "Sin cambios de datos"; break;
+    case "traslado": title = `Traslado ${S(ev.from)} → ${S(ev.to)}`; body = [ev.qty > 1 ? `${ev.qty} unidades` : "", ev.note ? esc(ev.note) : ""].filter(Boolean).join(" · "); break;
+    case "anulacion": title = `Traslado anulado (${S(ev.from)} → ${S(ev.to)})`; body = `Vuelve a ${S(ev.from)}${ev.qty > 1 ? ` · ${ev.qty} unidades` : ""}`; break;
+    case "deshacer": title = "Edición deshecha"; body = "Vuelve a los datos del Excel original."; break;
+    case "conteo": title = ev.found >= ev.q ? `Encontrado en conteo · ${S(ev.sede)}` : ev.found > 0 ? `Conteo parcial: ${ev.found} de ${ev.q} · ${S(ev.sede)}` : `Marca de conteo quitada · ${S(ev.sede)}`; break;
+    case "baja": title = `Dado de baja · ${S(ev.sede)}`; body = [esc(ev.motivo || ""), ev.qty > 1 ? `${ev.qty} unidades` : "", ev.det ? esc(ev.det) : ""].filter(Boolean).join(" · ") + (ev.fotos && ev.fotos.length ? `<div class="tlimgs">${ev.fotos.map(f => `<img loading="lazy" alt="Foto de la baja" src="${esc(blobSrc(f))}">`).join("")}</div>` : ""); break;
+    case "reactivacion": title = `Baja revertida · ${S(ev.sede)}`; body = [ev.qty > 1 ? `${ev.qty} unidades vuelven al inventario` : "Vuelve al inventario", ev.det ? esc(ev.det) : ""].filter(Boolean).join(" · "); break;
+    default: title = esc(ev.t || "Evento");
+  }
+  return `<li class="tli k-${esc(ev.t)}"><div class="tt">${title}</div>${body ? `<div class="tb">${body}</div>` : ""}${ev.at ? `<div class="tm">${fmtDate(ev.at)} · <span data-uid="${esc(ev.by || "")}">${ev.by ? "" : "—"}</span></div>` : ""}</li>`;
+}
+let unsubHist = null;
+function watchHist(it){
+  if (unsubHist){ unsubHist(); unsubHist = null; }
+  const render = evs => {
+    const box = $("dHist"); if (!box) return;
+    const base = !it.isNew ? [{ t: "base", sede: baseSedeOf(it.i) || it.origin }] : [];
+    const list = [...evs].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+    box.innerHTML = `<ol class="tl">${[...list, ...base].map(evHTML).join("")}</ol>`;
+    fillNames(box);
+  };
+  if (!db){ render([]); return; }
+  $("dHist").innerHTML = `<p class="note">Cargando historial…</p>`;
+  const t = setTimeout(() => { const b = $("dHist"); if (b && b.textContent.startsWith("Cargando")) render([]); }, 10000);
+  unsubHist = db.doc("hist/" + it.i).onSnapshot(s => { clearTimeout(t); render(s.exists ? Object.values(s.data().e || {}) : []); }, () => { clearTimeout(t); render([]); });
+}
+
+/* ---------- checks (shared per sede) ---------- */
+const pending = {}; let flushT = null;
+function setFound(it, v){
+  v = Math.max(0, Math.min(it.q, v));
+  checks[it.i] = v; pending[it.i] = v;
+  if (!db) { local.set("chk-" + SEDE.id, checks); return; }
+  clearTimeout(flushT); flushT = setTimeout(flushChecks, 400);
+}
+let flushing = false;
+async function flushChecks(){
+  if (flushing) { flushT = setTimeout(flushChecks, 300); return; }
+  const keys = Object.keys(pending); if (!keys.length || !db) return;
+  const patch = {}; keys.forEach(k => { patch[k] = pending[k]; delete pending[k]; });
+  flushing = true;
+  const sid = SEDE.id;
+  const ref = db.doc("checks/s" + sid);
+  try {
+    try { await ref.update({ c: patch, at: nowISO() }); }
+    catch(e){ if (e && e.code === "invalid_argument"){ const g = await ref.get(); if (g.exists) throw e; await ref.set({ c: patch, at: nowISO() }); } else throw e; }
+    for (const k in patch){ const it = ITEMS.find(i => i.i === k); addHist(k, { t: "conteo", sede: sid, found: patch[k], q: it ? it.q : 1 }); }
+  } catch(e){ readOnly(e); }
+  finally { flushing = false; }
+}
+function readOnly(e){
+  if (e && e.msg) toast(e.msg, true);
+  else if (e && e.code === "invalid_argument"){ canWrite = false; showBanner("Tu acceso es solo de lectura: los cambios no se guardan. Pide acceso de Colaborador al dueño del enlace."); }
+  else if (e && e.code === "quota_exceeded") toast("Se llenó el espacio de la base de datos", true);
+  else toast("No se pudo guardar. Revisa la conexión e inténtalo de nuevo.", true);
+}
+function showBanner(t, ok){ const b = $("banner"); b.textContent = t; b.className = "banner" + (ok?" ok":""); b.hidden = !t; }
+function subscribeChecks(){
+  if (unsubChecks) { unsubChecks(); unsubChecks = null; }
+  checks = {};
+  if (!db){ checks = local.get("chk-" + SEDE.id, {}); return; }
+  const sid = SEDE.id;
+  unsubChecks = db.doc("checks/s" + sid).onSnapshot(snap => {
+    if (!SEDE || SEDE.id !== sid) return;
+    const c = (snap.exists && snap.data().c) || {};
+    checks = { ...c, ...pending };
+    renderSummary(); renderChips(); renderList();
+  }, e => {});
+}
+
+/* ---------- sedes ---------- */
+function mergeSedes(){
+  const order = m => { const i = MARCAS.indexOf(m); return i < 0 ? 99 : i; };
+  SEDES = [...STATIC_SEDES, ...DYN_SEDES].sort((a,b) => order(a.marca) - order(b.marca) || a.marca.localeCompare(b.marca) || (parseFloat(a.num)||0) - (parseFloat(b.num)||0));
+}
+function sedeCount(s){ return (s.dyn ? 0 : (s.count||0)) + newItems.filter(n => n.sede === s.id).length; }
+async function loadSede(id){
+  const s = SEDES.find(x => x.id === id) || SEDES.find(x => x.id === "28") || SEDES[0]; if (!s) return;
+  SEDE = s; local.set("sede", s.id);
+  if (location.hash !== "#s" + s.id) history.replaceState(null, "", "#s" + s.id);
+  $("sedeName").textContent = s.n; $("sedeEyebrow").textContent = `${s.marca} · Sede ${s.num} · Inventario de activos`;
+  BASE = null; cat = "ALL"; renderList();
+  subscribeChecks();
+  if (s.dyn){ BASE = { items: [], sprites: [] }; renderAll(); window.scrollTo(0,0); return; }
+  try {
+    if (!baseCache[s.id]) baseCache[s.id] = await getJSON(s.file);
+    if (SEDE.id !== s.id) return;
+    BASE = baseCache[s.id];
+  } catch(e){ $("list").innerHTML = `<div class="empty">No se pudo cargar el inventario de ${esc(s.n)}. Revisa la conexión y vuelve a abrir la sede.</div>`; return; }
+  renderAll(); window.scrollTo(0,0);
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html){ if (unsubHist){ unsubHist(); unsubHist = null; } $("sheetBody").innerHTML = html; $("sheet").hidden = false; document.body.classList.add("locked"); $("sheetBody").querySelectorAll("[data-bg]").forEach(el => { el.setAttribute("style", el.dataset.bg); delete el.dataset.bg; }); }
+function closeSheet(){ if (unsubHist){ unsubHist(); unsubHist = null; } $("sheet").hidden = true; document.body.classList.remove("locked"); $("sheetBody").innerHTML = ""; }
+$("sheet").addEventListener("click", e => { if (e.target.closest("[data-close]")) closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+function sedePicker(){
+  const groups = {}; SEDES.forEach(s => (groups[s.marca] = groups[s.marca] || []).push(s));
+  openSheet(`<div class="hd"><h3>Elegir sede</h3><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <div class="fld"><input id="sedeQ" type="search" placeholder="Buscar sede" aria-label="Buscar sede"></div>
+    ${canWrite && db ? `<button class="sedeadd" type="button" id="sedeNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Crear sede nueva</button>` : ""}
+    <div class="sedelist" id="sedeList">${Object.entries(groups).map(([mk, xs]) => `<h4>${esc(mk)}</h4>` + xs.map(s => `<button type="button" class="sedeopt" data-sede="${esc(s.id)}" aria-current="${SEDE && s.id===SEDE.id}"><span>${esc(s.num)} · ${esc(s.n)}${s.dyn?' <span class="tag new">Nueva</span>':""}</span><small>${sedeCount(s)} ítems</small></button>`).join("")).join("")}</div>`);
+  $("sedeQ").addEventListener("input", e => { const t = e.target.value.toUpperCase(); $("sedeList").querySelectorAll(".sedeopt").forEach(b => b.hidden = !b.textContent.toUpperCase().includes(t)); });
+  $("sedeList").addEventListener("click", e => { const b = e.target.closest("[data-sede]"); if (!b) return; closeSheet(); loadSede(b.dataset.sede); });
+  $("sedeNew")?.addEventListener("click", sedeForm);
+}
+$("sedeBtn").addEventListener("click", sedePicker);
+
+function sedeForm(){
+  const marcas = [...new Set([...MARCAS, ...SEDES.map(s => s.marca)])];
+  openSheet(`<div class="hd"><div><div class="eyebrow">Wellness Group</div><h3>Crear sede nueva</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <form class="f" id="sForm" novalidate>
+      <div class="fld"><label for="sMarca">Marca</label><select id="sMarca">${marcas.map(m => `<option>${esc(m)}</option>`).join("")}<option value="__otra">Otra marca…</option></select></div>
+      <div class="fld" id="sOtraWrap" hidden><label for="sOtra">Nombre de la marca</label><input id="sOtra" type="text" maxlength="40"></div>
+      <div class="two"><div class="fld"><label for="sNum">N.º de sede *</label><input id="sNum" type="text" inputmode="numeric" maxlength="6"></div>
+        <div class="fld"><label for="sName">Nombre *</label><input id="sName" type="text" maxlength="60" placeholder="Ej. Mall del Río"></div></div>
+      <p class="note" id="sHint"></p>
+      <div class="err" id="sErr" hidden></div>
+      <div class="acts"><button class="btn primary" type="submit" id="sGo">Crear sede</button><button class="btn" type="button" data-close>Cancelar</button></div>
+    </form>`);
+  const marcaVal = () => $("sMarca").value === "__otra" ? $("sOtra").value.trim() : $("sMarca").value;
+  const hint = () => { const m = marcaVal(); const used = SEDES.filter(s => s.marca === m).map(s => parseInt(s.num,10)).filter(n => !isNaN(n)); const nx = used.length ? Math.max(...used) + 1 : 1; $("sHint").textContent = m ? `Siguiente número libre en ${m}: ${nx}` : ""; if (!$("sNum").value) $("sNum").placeholder = String(nx); };
+  $("sMarca").addEventListener("change", () => { $("sOtraWrap").hidden = $("sMarca").value !== "__otra"; hint(); });
+  $("sOtra").addEventListener("input", hint); hint();
+  $("sForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = t => { $("sErr").textContent = t; $("sErr").hidden = false; };
+    const marca = marcaVal(), num = $("sNum").value.trim() || $("sNum").placeholder, n = $("sName").value.trim();
+    if (!marca) return err("Escribe el nombre de la marca.");
+    if (!/^\d{1,4}$/.test(num)) return err("El número de sede debe ser un número.");
+    if (!n) return err("Escribe el nombre de la sede.");
+    const dupNum = SEDES.find(s => s.marca === marca && String(parseInt(s.num,10)) === String(parseInt(num,10)));
+    if (dupNum) return err(`Ya existe la sede ${dupNum.num} (${dupNum.n}) en ${marca}.`);
+    const dupName = SEDES.find(s => norm(s.n) === norm(n));
+    if (dupName) return err(`Ya existe una sede llamada ${dupName.n} (${dupName.marca}).`);
+    $("sGo").disabled = true;
+    const ref = db.collection("sedes").doc();
+    const doc = { id: "N" + ref.id, num: String(parseInt(num,10)), n, marca, at: nowISO(), by: myId || "" };
+    try { await ref.set(doc); closeSheet(); toast(`Sede ${n} creada`); pendingSede = doc.id; DYN_SEDES = [...DYN_SEDES.filter(s => s.id !== doc.id), { ...doc, dyn:true, docId: ref.id }]; mergeSedes(); loadSede(doc.id); }
+    catch(er){ $("sGo").disabled = false; readOnly(er); }
+  });
+}
+let pendingSede = null, wantedSede = null;
+
+/* ---------- item detail ---------- */
+function detail(id){
+  const it = ITEMS.find(i => i.i === id); if (!it) return;
+  const itMoves = moves.filter(m => m.item === id).sort((a,b) => (a.at||"").localeCompare(b.at||""));
+  const lastMove = itMoves[itMoves.length - 1];
+  const canUndoMove = lastMove && lastMove.to === SEDE.id;
+  const canUnedit = it.edited && !it.isNew && EDITS[id];
+  const canBaja = true;
+  const w = true;   // actions always visible; each one explains if this view can't write
+  const f = (label, v, mono) => v ? `<dt>${label}</dt><dd${mono?' class="mono"':''}>${esc(v)}</dd>` : "";
+  const dup = DUP_KEYS.has(codeKey(it.c)) ? (OWNERS.get(codeKey(it.c))||[]).filter(o => o.item !== it.i) : [];
+  openSheet(`<div class="hd"><div><div class="eyebrow">${esc(catLabel(it.k))}${it.isNew?" · ítem nuevo":""}${it.edited && !it.isNew?" · editado":""}</div><h3>${esc(it.d)}</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <div class="photos">${photoHTML(it,0,"photo")}${photoHTML(it,1,"photo")}</div>
+    ${dup.length ? `<p class="banner">Este código también lo tiene: ${dup.map(o => `${esc(o.d)} en ${esc(sedeName(o.sid))}`).join("; ")}. Corrígelo con "Editar".</p>` : ""}
+    <dl class="fields">${f("Código", it.c, 1)}${it.b && it.b!==it.c ? f("Cód. barras", it.b, 1) : ""}${f("N.º de serie", it.s, 1)}${f("Marca", it.m)}${f("Modelo", it.m === it.mo ? "" : it.mo)}${f("Ubicación", cap(it.u))}${f("Estado", cap(it.e))}${f("Cantidad aquí", String(it.q))}${f("Observaciones", it.o)}${it.movedIn ? f("Sede de origen", sedeName(it.origin)) : ""}</dl>
+    <div class="acts">
+      <button class="btn primary" type="button" id="dToggle">${status(it)==="done"?"Quitar marca":"Marcar encontrado"}</button>
+      ${w ? `<button class="btn" type="button" id="dEdit">Editar</button><button class="btn" type="button" id="dMove">Trasladar a otra sede</button>` : ""}
+    </div>
+    ${w ? `<div class="acts" style="margin-top:8px">
+      ${canUndoMove ? `<button class="btn sm danger" type="button" id="dUndoMove">Anular último traslado (${esc(sedeName(lastMove.from))} → aquí)</button>` : ""}
+      ${canUnedit ? `<button class="btn sm danger" type="button" id="dUnedit">Deshacer edición</button>` : ""}
+      ${canBaja ? `<button class="btn sm danger" type="button" id="dBaja">Dar de baja</button>` : ""}
+    </div>` : ""}
+    <div class="ask" id="dAsk" hidden><span id="dAskText"></span><button class="btn danger" type="button" id="dAskYes">Sí, continuar</button><button class="btn" type="button" id="dAskNo">Cancelar</button></div>
+    <div class="hist"><h4>Historial del activo</h4><div id="dHist"></div></div>`);
+  let askFn = null;
+  const sheetAsk = (text, fn) => { $("dAskText").textContent = text; $("dAsk").hidden = false; askFn = fn; $("dAsk").scrollIntoView({block:"nearest"}); };
+  $("dAskNo").addEventListener("click", () => { $("dAsk").hidden = true; askFn = null; });
+  $("dAskYes").addEventListener("click", async () => { $("dAsk").hidden = true; const fn = askFn; askFn = null; if (fn) await fn(); });
+  $("dToggle").addEventListener("click", () => { setFound(it, status(it)==="done" ? 0 : it.q); refreshRow(it.i); closeSheet(); });
+  $("dMove")?.addEventListener("click", () => moveForm(it));
+  $("dEdit")?.addEventListener("click", () => itemForm(it));
+  $("dUndoMove")?.addEventListener("click", () => needWrite() && sheetAsk(`¿Anular el traslado? El equipo vuelve a ${sedeName(lastMove.from)}.`, () => undoMove(lastMove)));
+  $("dUnedit")?.addEventListener("click", () => needWrite() && sheetAsk("¿Deshacer la edición? El ítem vuelve a los datos del Excel original (queda registrado en el historial).", () => undoEdit(id)));
+  $("dBaja")?.addEventListener("click", () => bajaForm(it));
+  $("sheetBody").querySelectorAll(".photo").forEach(p => p.addEventListener("click", () => p.classList.toggle("big")));
+  watchHist(it);
+}
+async function undoMove(m){
+  try { await db.doc("moves/" + m.docId).delete(); addHist(m.item, { t:"anulacion", from:m.from, to:m.to, qty:m.qty, sede:m.to }); closeSheet(); toast("Traslado anulado"); }
+  catch(err){ readOnly(err); }
+}
+/* ---------- bajas: nothing is deleted; decommissioned units keep their code, photo evidence and history ---------- */
+function bajaForm(it){
+  if (!db || !canWrite) return toast("No tienes permiso para dar de baja en este enlace", true);
+  if (!assets) return toast("Para dar de baja hay que subir una foto, y tu acceso no permite subir fotos. Pide permiso de edición al dueño del enlace.", true);
+  openSheet(`<div class="hd"><div><div class="eyebrow">Dar de baja en ${esc(SEDE.n)}</div><h3>${esc(it.d)}</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <p class="note">${it.c ? `Código <b class="code">${esc(it.c)}</b> · ` : ""}El activo no se borra: queda como dado de baja, con su código reservado, la foto y su historial.</p>
+    <form class="f" id="bForm" novalidate>
+      ${it.q > 1 ? `<div class="fld"><label for="bQty">Unidades a dar de baja (hay ${it.q})</label><input id="bQty" type="number" inputmode="numeric" min="1" max="${it.q}" value="1"></div>` : ""}
+      <div class="fld"><label for="bMot">Motivo *</label><select id="bMot"><option value="">Elegir…</option>${MOTIVOS.map(m => `<option>${esc(m)}</option>`).join("")}</select></div>
+      <div class="fld"><label for="bDet">Detalle <span id="bDetReq">(opcional)</span></label><input id="bDet" type="text" maxlength="200" placeholder="Ej. motor quemado, informe técnico N.º…"></div>
+      <div class="fld"><label for="bFotos">Foto de evidencia * (hasta 2)</label><input id="bFotos" type="file" accept="image/*" multiple><div class="prev" id="bPrev"></div></div>
+      <div class="err" id="bErr" hidden></div>
+      <div class="acts"><button class="btn primary" type="submit" id="bGo" style="background:var(--danger);border-color:var(--danger)">Confirmar baja</button><button class="btn" type="button" data-close>Cancelar</button></div>
+    </form>`);
+  $("bMot").addEventListener("change", () => { $("bDetReq").textContent = $("bMot").value === "Otro" ? "*" : "(opcional)"; });
+  $("bFotos").addEventListener("change", e => { const fs = [...e.target.files].slice(0,2); $("bPrev").innerHTML = ""; fs.forEach(f => { const i = document.createElement("img"); i.src = URL.createObjectURL(f); i.alt = ""; $("bPrev").appendChild(i); }); });
+  $("bForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const fail = t => { $("bErr").textContent = t; $("bErr").hidden = false; $("bGo").disabled = false; $("bGo").textContent = "Confirmar baja"; };
+    const motivo = $("bMot").value, det = $("bDet").value.trim();
+    const qty = it.q > 1 ? Math.max(1, Math.min(it.q, parseInt($("bQty").value,10) || 0)) : 1;
+    const fs = [...$("bFotos").files].slice(0,2);
+    if (!motivo) return fail("Elige el motivo de la baja.");
+    if (motivo === "Otro" && !det) return fail("Escribe el detalle del motivo.");
+    if (!fs.length) return fail("La foto de evidencia es obligatoria.");
+    $("bGo").disabled = true; $("bGo").textContent = "Subiendo foto…"; $("bErr").hidden = true;
+    const fotos = [];
+    try { for (const f of fs){ const b = await shrink(f); const r = await assets.upload(b, {type:"image/jpeg"}); fotos.push(r.id); } }
+    catch(err){ return fail("No se pudo subir la foto. Prueba con otra imagen."); }
+    $("bGo").textContent = "Guardando…";
+    const sp = {}; (it.p||[]).forEach(r => { if (r && it.sprites && it.sprites[r[0]]) sp[r[0]] = it.sprites[r[0]]; });
+    const snap = { k:it.k, c:it.c||"", d:it.d, m:it.m||"", mo:it.mo||"", s:it.s||"", u:it.u||"", e:it.e||"", o:it.o||"", p:it.p||[], spf:sp, fotos:it.fotos||[] };
+    const doc = { item:it.i, sede:SEDE.id, qty, motivo, det, fotos, origin:it.origin, q0:it.q0 ?? it.q, snap, at:nowISO(), by:myId||"" };
+    try { await db.collection("bajas").add(doc); addHist(it.i, { t:"baja", sede:SEDE.id, qty, motivo, det, fotos }); closeSheet(); toast(`${it.d} dado de baja`); }
+    catch(err){ fail("No se pudo guardar la baja."); readOnly(err); }
+  });
+}
+function bajaDetail(b){
+  const s = b.snap || {};
+  const f = (label, v, mono) => v ? `<dt>${label}</dt><dd${mono?' class="mono"':''}>${esc(v)}</dd>` : "";
+  const pseudo = { i:b.item, isNew: String(b.item).startsWith("N-"), origin:b.origin };
+  const w = canWrite && db;
+  openSheet(`<div class="hd"><div><div class="eyebrow">${esc(catLabel(s.k))} · dado de baja</div><h3>${esc(s.d || b.item)}</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <div class="bajabox"><b>Dado de baja</b> el ${fmtDate(b.at)} por <span data-uid="${esc(b.by||"")}"></span> · ${esc(b.motivo)}${b.qty > 1 ? ` · ${b.qty} unidades` : ""}${b.det ? `<br>${esc(b.det)}` : ""}</div>
+    <div class="photos">${(b.fotos||[]).map(id => `<div class="photo"><img loading="lazy" alt="Foto de la baja" src="${esc(blobSrc(id))}"></div>`).join("") || `<div class="photo none">Sin foto</div>`}</div>
+    <dl class="fields">${f("Código", s.c, 1)}${f("N.º de serie", s.s, 1)}${f("Marca", s.m)}${f("Modelo", s.m === s.mo ? "" : s.mo)}${f("Ubicación", cap(s.u))}${f("Estado al dar de baja", cap(s.e))}${f("Observaciones", s.o)}</dl>
+    ${w ? `<div class="acts"><button class="btn sm danger" type="button" id="bRev">Revertir baja</button></div>
+    <div class="ask" id="bAsk" hidden><span>¿Revertir la baja? ${b.qty > 1 ? `Las ${b.qty} unidades vuelven` : "El activo vuelve"} al inventario de ${esc(sedeName(b.sede))}. Queda registrado en el historial.</span><button class="btn danger" type="button" id="bAskYes">Sí, revertir</button><button class="btn" type="button" id="bAskNo">Cancelar</button></div>` : ""}
+    <div class="hist"><h4>Historial del activo</h4><div id="dHist"></div></div>`);
+  fillNames($("sheetBody"));
+  $("bRev")?.addEventListener("click", () => { $("bAsk").hidden = false; });
+  $("bAskNo")?.addEventListener("click", () => { $("bAsk").hidden = true; });
+  $("bAskYes")?.addEventListener("click", async () => {
+    try { await db.doc("bajas/" + b.docId).delete(); addHist(b.item, { t:"reactivacion", sede:b.sede, qty:b.qty }); closeSheet(); toast("Baja revertida"); }
+    catch(err){ readOnly(err); }
+  });
+  $("sheetBody").querySelectorAll(".photo").forEach(p => p.addEventListener("click", () => p.classList.toggle("big")));
+  watchHist(pseudo);
+}
+async function undoEdit(id){
+  const ed = EDITS[id]; if (!ed) return;
+  const back = (Object.entries(STATIC_CODES).find(([,a]) => a.some(x => x[1] === id)) || [null])[0];
+  if (back && conflictFor(back, id)) return toast("No se puede: el código original ya lo usa otro ítem.", true);
+  try { await db.doc("edits/" + id).delete(); if (ed.c !== undefined && codeKey(ed.c) !== back) await releaseCode(codeKey(ed.c), id); addHist(id, { t:"deshacer", sede: ed.sede }); closeSheet(); toast("Edición deshecha"); }
+  catch(err){ readOnly(err); }
+}
+
+function moveForm(it){
+  const opts = SEDES.filter(s => s.id !== SEDE.id).map(s => `<option value="${esc(s.id)}">${esc(s.marca)} · ${esc(s.num)} ${esc(s.n)}</option>`).join("");
+  if (!needWrite()) return;
+  openSheet(`<div class="hd"><div><div class="eyebrow">Trasladar desde ${esc(SEDE.n)}</div><h3>${esc(it.d)}</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <form class="f" id="mvForm">
+      <div class="fld"><label for="mvTo">Sede de destino</label><select id="mvTo" required><option value="">Elegir…</option>${opts}</select></div>
+      ${it.q > 1 ? `<div class="fld"><label for="mvQty">Cantidad a trasladar (hay ${it.q})</label><input id="mvQty" type="number" inputmode="numeric" min="1" max="${it.q}" value="${it.q}" required></div>` : ""}
+      <div class="fld"><label for="mvNote">Nota (opcional)</label><input id="mvNote" type="text" maxlength="200" placeholder="Ej. por mantenimiento, reposición…"></div>
+      <div class="err" id="mvErr" hidden></div>
+      <div class="acts"><button class="btn primary" type="submit" id="mvGo">Registrar traslado</button><button class="btn" type="button" data-close>Cancelar</button></div>
+    </form>`);
+  $("mvForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const to = $("mvTo").value, qty = it.q > 1 ? Math.max(1, Math.min(it.q, parseInt($("mvQty").value,10) || 0)) : 1;
+    if (!to){ $("mvErr").textContent = "Elige la sede de destino."; $("mvErr").hidden = false; return; }
+    $("mvGo").disabled = true;
+    try { await registerMove(it, to, qty, $("mvNote").value.trim(), ""); closeSheet(); toast(`Trasladado a ${sedeName(to)}`); }
+    catch(err){ $("mvGo").disabled = false; readOnly(err); }
+  });
+}
+function needWrite(){
+  if (LOCAL && !localName()){ toast("Primero escribe tu nombre al final de la página (queda en el historial).", true); $("offName")?.focus(); $("offName")?.scrollIntoView({block:"center"}); return false; }
+  if (!db){ toast("Para registrar, abre el enlace en claude.ai con tu sesión iniciada (esta vista no está conectada).", true); return false; }
+  if (!canWrite){ toast("Tu acceso es solo de lectura. Pide acceso de Colaborador al dueño del enlace.", true); return false; }
+  return true;
+}
+async function registerMove(it, to, qty, note, lote){
+  const sp = {};
+  (it.p||[]).forEach(r => { if (r && it.sprites && it.sprites[r[0]]) sp[r[0]] = it.sprites[r[0]]; });
+  const snap = { k:it.k, c:it.c||"", b:it.b||"", d:it.d, m:it.m||"", mo:it.mo||"", s:it.s||"", u:it.u||"", e:it.e||"", o:it.o||"", p:it.p||[], spf:sp, fotos:it.fotos||[], origin:it.origin, isNew:!!it.isNew, q0:it.q0 };
+  const doc = { item:it.i, from:SEDE.id, to, qty, note, lote:lote||"", at:nowISO(), by:myId||"", d:it.d, c:it.c||"", origin:it.origin, q0:it.q0 ?? it.q, snap };
+  await db.collection("moves").add(doc);
+  addHist(it.i, { t:"traslado", from:SEDE.id, to, qty, note, lote:lote||"", sede:SEDE.id });
+}
+
+/* ---------- traslado de varios equipos (guía) ---------- */
+function trasladoForm(){
+  if (!needWrite()) return;
+  const sel = new Map();   // itemId -> qty
+  const opts = SEDES.filter(s => s.id !== SEDE.id).map(s => `<option value="${esc(s.id)}">${esc(s.marca)} · ${esc(s.num)} ${esc(s.n)}</option>`).join("");
+  openSheet(`<div class="hd"><div><div class="eyebrow">Traslado desde ${esc(SEDE.n)}</div><h3>Registrar traslado</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <form class="f" id="tForm" novalidate>
+      <div class="fld"><label for="tTo">Sede de destino *</label><select id="tTo"><option value="">Elegir…</option>${opts}</select></div>
+      <div class="fld"><label for="tQ">Agregar equipos (escanea o escribe código, serie o nombre)</label><input id="tQ" type="search" enterkeyhint="done" autocomplete="off" placeholder="Ej. TEC 0001925 o caminadora"><div class="pick" id="tPick"></div></div>
+      <div class="fld"><label>Equipos a trasladar <span id="tCount"></span></label><div class="sel" id="tSel"><p class="note">Todavía no agregas equipos.</p></div></div>
+      <div class="fld"><label for="tNote">Nota (opcional)</label><input id="tNote" type="text" maxlength="200" placeholder="Ej. guía N.º, mantenimiento, reposición…"></div>
+      <div class="err" id="tErr" hidden></div>
+      <div class="acts"><button class="btn primary" type="submit" id="tGo">Registrar traslado</button><button class="btn" type="button" data-close>Cancelar</button></div>
+    </form>`);
+  const find = q => { const tq = q.trim().toUpperCase(), nq = norm(q), k = codeKey(q); if (!tq) return []; return ITEMS.filter(i => (k && codeKey(i.c) === k) || (nq && (norm(i.c).includes(nq) || norm(i.s).includes(nq))) || (i.d||"").toUpperCase().includes(tq)).slice(0, 8); };
+  const renderSel = () => {
+    $("tCount").textContent = sel.size ? `(${sel.size})` : "";
+    if (!sel.size){ $("tSel").innerHTML = `<p class="note">Todavía no agregas equipos.</p>`; return; }
+    $("tSel").innerHTML = [...sel].map(([id, q]) => { const it = ITEMS.find(i => i.i === id); if (!it) return ""; return `<div class="seli" data-id="${esc(id)}"><div><div class="d">${esc(it.d)}</div><div class="c">${esc(it.c || "sin código")}${it.s && it.s !== "S/N" ? ` · S/N ${esc(it.s)}` : ""}</div></div>${it.q > 1 ? `<input type="number" inputmode="numeric" min="1" max="${it.q}" value="${q}" aria-label="Cantidad (hay ${it.q})" data-q>` : `<span class="note">1</span>`}<button class="rm" type="button" aria-label="Quitar" data-rm>×</button></div>`; }).join("");
+  };
+  const add = it => { if (!sel.has(it.i)) sel.set(it.i, it.q > 1 ? 1 : 1); $("tQ").value = ""; $("tPick").innerHTML = ""; renderSel(); toast(`Agregado: ${it.d}`); $("tQ").focus(); };
+  $("tQ").addEventListener("input", e => { const xs = find(e.target.value); $("tPick").innerHTML = xs.map(i => `<button type="button" data-add="${esc(i.i)}"><span><b>${esc(i.d)}</b><br><small>${esc(i.c || "sin código")} · ${esc(cap(i.u))}</small></span><small>${i.q > 1 ? `×${i.q}` : ""}${sel.has(i.i) ? " ✓" : ""}</small></button>`).join(""); });
+  $("tQ").addEventListener("keydown", e => { if (e.key !== "Enter") return; e.preventDefault(); const xs = find(e.target.value); const k = codeKey(e.target.value); const exact = xs.filter(i => k && codeKey(i.c) === k); if (exact.length === 1 || xs.length === 1) add(exact[0] || xs[0]); else if (!xs.length) toast(`${e.target.value} no está en ${SEDE.n}`, true); });
+  $("tPick").addEventListener("click", e => { const b = e.target.closest("[data-add]"); if (!b) return; const it = ITEMS.find(i => i.i === b.dataset.add); if (it) add(it); });
+  $("tSel").addEventListener("click", e => { const r = e.target.closest("[data-rm]"); if (!r) return; sel.delete(r.closest(".seli").dataset.id); renderSel(); });
+  $("tSel").addEventListener("change", e => { const inp = e.target.closest("[data-q]"); if (!inp) return; const id = inp.closest(".seli").dataset.id, it = ITEMS.find(i => i.i === id); const v = Math.max(1, Math.min(it.q, parseInt(inp.value,10) || 1)); inp.value = v; sel.set(id, v); });
+  $("tForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const fail = t => { $("tErr").textContent = t; $("tErr").hidden = false; };
+    const to = $("tTo").value;
+    if (!to) return fail("Elige la sede de destino.");
+    if (!sel.size) return fail("Agrega al menos un equipo.");
+    $("tGo").disabled = true; $("tErr").hidden = true;
+    const lote = "T" + Date.now().toString(36).toUpperCase(), note = $("tNote").value.trim();
+    let ok = 0;
+    try {
+      for (const [id, q] of sel){ const it = ITEMS.find(i => i.i === id); if (!it) continue; $("tGo").textContent = `Registrando ${ok + 1} de ${sel.size}…`; await registerMove(it, to, Math.min(q, it.q), note, lote); ok++; }
+      closeSheet(); toast(`${ok} equipo${ok === 1 ? "" : "s"} trasladado${ok === 1 ? "" : "s"} a ${sedeName(to)}`);
+    } catch(err){ $("tGo").disabled = false; $("tGo").textContent = "Registrar traslado"; fail(ok ? `Se registraron ${ok} de ${sel.size}. Revisa la lista y vuelve a intentar con los que faltan.` : "No se pudo registrar el traslado."); readOnly(err); }
+  });
+}
+
+/* ---------- guardar conteo: a dated, signed snapshot of the count ---------- */
+let conteos = [];
+function countSummary(){
+  const n = ITEMS.length, done = ITEMS.filter(i => status(i) === "done").length;
+  const units = ITEMS.reduce((a,i) => a + i.q, 0), ug = ITEMS.reduce((a,i) => a + got(i), 0);
+  const falt = ITEMS.filter(i => status(i) !== "done").map(i => ({ i:i.i, c:i.c||"", d:i.d, k:i.k, u:i.u||"", q:i.q, g:got(i) }));
+  return { n, done, units, ug, falt };
+}
+function saveCountForm(){
+  if (!needWrite()) return;
+  if (!ITEMS.length) return toast("Esta sede no tiene activos para contar.", true);
+  const s = countSummary(), pct = s.n ? Math.floor(s.done / s.n * 100) : 0;
+  openSheet(`<div class="hd"><div><div class="eyebrow">${esc(SEDE.n)} · ${new Date().toLocaleDateString("es-EC")}</div><h3>Guardar conteo</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <div class="cnt"><div><b>${pct}%</b><span>avance</span></div><div><b>${s.done}/${s.n}</b><span>líneas completas</span></div><div><b>${s.falt.length}</b><span>faltantes</span></div></div>
+    <form class="f" id="cForm">
+      <div class="fld"><label for="cObs">Observación (opcional)</label><input id="cObs" type="text" maxlength="300" placeholder="Ej. conteo mensual, bodega cerrada…"></div>
+      <label class="chkline"><input type="checkbox" id="cNew"><span>Empezar un conteo nuevo después de guardar (borra las marcas actuales de la sede)</span></label>
+      <p class="note">Se guarda con fecha, hora, tu nombre y la lista de ${s.falt.length} faltantes. Queda en "Conteos guardados".</p>
+      <div class="err" id="cErr" hidden></div>
+      <div class="acts"><button class="btn primary" type="submit" id="cGo">Guardar conteo</button><button class="btn" type="button" data-close>Cancelar</button></div>
+    </form>`);
+  $("cForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("cGo").disabled = true; $("cGo").textContent = "Guardando…";
+    try {
+      clearTimeout(flushT); await flushChecks();
+      const s2 = countSummary();
+      await db.collection("conteos").add({ sede:SEDE.id, at:nowISO(), by:myId||"", obs:$("cObs").value.trim(), n:s2.n, done:s2.done, units:s2.units, ug:s2.ug, falt:s2.falt });
+      if ($("cNew").checked){ checks = {}; Object.keys(pending).forEach(k => delete pending[k]); await db.doc("checks/s" + SEDE.id).set({ c:{}, at:nowISO() }); renderSummary(); renderChips(); renderList(); }
+      const fresh = $("cNew").checked; closeSheet(); toast(fresh ? "Conteo guardado; empieza el nuevo" : "Conteo guardado");
+    } catch(err){ $("cGo").disabled = false; $("cGo").textContent = "Guardar conteo"; readOnly(err); }
+  });
+}
+function renderCounts(){
+  if (!SEDE) return;
+  const xs = conteos.filter(c => c.sede === SEDE.id).sort((a,b) => (b.at||"").localeCompare(a.at||""));
+  $("countList").innerHTML = xs.length ? xs.slice(0, 30).map(c => `<div class="logi"><span class="d">${fmtDate(c.at)} · ${c.n ? Math.floor(c.done / c.n * 100) : 0}% (${c.done}/${c.n})</span><span class="m">${(c.falt||[]).length} faltantes · <span data-uid="${esc(c.by||"")}"></span>${c.obs ? ` · ${esc(c.obs)}` : ""}</span><button class="btn" type="button" data-count="${esc(c.docId)}">Ver</button></div>`).join("") : `<div class="note">Todavía no se ha guardado ningún conteo en esta sede.</div>`;
+  fillNames($("countList"));
+}
+function countDetail(c){
+  const pct = c.n ? Math.floor(c.done / c.n * 100) : 0, falt = c.falt || [];
+  openSheet(`<div class="hd"><div><div class="eyebrow">${esc(sedeName(c.sede))} · conteo guardado</div><h3>${fmtDate(c.at)}</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <div class="cnt"><div><b>${pct}%</b><span>avance</span></div><div><b>${c.ug}/${c.units}</b><span>unidades</span></div><div><b>${falt.length}</b><span>faltantes</span></div></div>
+    <p class="note">Guardado por <span data-uid="${esc(c.by||"")}"></span>${c.obs ? ` · ${esc(c.obs)}` : ""}</p>
+    <div class="acts" style="margin:8px 0 12px"><button class="btn primary" type="button" id="cDl">Descargar faltantes</button></div>
+    ${falt.length ? `<div class="log">${falt.map(f => `<div class="logi"><span class="d">${esc(f.d)}</span><span class="m">${esc(f.c || "sin código")} · ${esc(cap(f.u))} · encontrado ${f.g} de ${f.q}</span></div>`).join("")}</div>` : `<p class="note">Conteo completo: no hubo faltantes.</p>`}`);
+  fillNames($("sheetBody"));
+  $("cDl").addEventListener("click", async () => {
+    const head = ["CODIGO","CATEGORIA","DESCRIPCION","UBICACION","CANTIDAD","ENCONTRADO"];
+    const text = "﻿" + [head, ...falt.map(f => [f.c, catLabel(f.k), f.d, f.u, f.q, f.g])].map(r => r.map(csvCell).join(";")).join("\r\n");
+    const name = `CONTEO ${sedeName(c.sede).toUpperCase()} ${(c.at||"").slice(0,10)} FALTANTES.csv`;
+    if (downloads){ try { await downloads.save({ filename:name, data:text }); return; } catch(e){ if (e && e.code === "declined") return; } }
+    closeSheet(); showOut(text.slice(1).replace(/;/g, "\t"), "Faltantes copiados (pégalos en Excel)");
+  });
+}
+
+/* ---------- new / edit item ---------- */
+async function shrink(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth*s); c.height = Math.round(img.naturalHeight*s);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, "image/jpeg", 0.72));
+  } finally { URL.revokeObjectURL(url); }
+}
+// it = undefined for a new item, or the item being edited
+function itemForm(it){
+  if (!db || !canWrite){ toast("No tienes permiso para cambiar ítems en este enlace", true); return; }
+  const editing = !!it, v = it || {};
+  const cats = [...new Set([...CAT_ORDER, ...catsPresent()])];
+  const qtyLocked = editing && hasMoves(v.i);
+  const selCat = v.k || (cat !== "ALL" ? cat : "TECNOLOGIA");
+  const estados = ["BUENO","REGULAR","MAL ESTADO"]; if (v.e && !estados.includes(v.e)) estados.push(v.e);
+  openSheet(`<div class="hd"><div><div class="eyebrow">${editing ? `Editar en ${esc(SEDE.n)}` : `Nuevo ítem en ${esc(SEDE.n)}`}</div><h3>${editing ? esc(v.d) : "Ingresar activo"}</h3></div><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+    <form class="f" id="nForm" novalidate>
+      <div class="fld"><label for="nCat">Categoría</label><select id="nCat">${cats.map(k => `<option value="${esc(k)}" ${k===selCat?"selected":""}>${esc(catLabel(k))}</option>`).join("")}</select></div>
+      <div class="fld"><label for="nDesc">Descripción del equipo *</label><input id="nDesc" type="text" maxlength="160" placeholder="Ej. CAMINADORA" value="${esc(v.d||"")}"></div>
+      <div class="fld"><label for="nCode">Código del activo <span id="nCodeReq"></span></label>
+        <div class="coderow"><input id="nCode" class="mono" type="text" maxlength="20" autocapitalize="characters" placeholder="TEC 0002355" value="${esc(codeKey(v.c) ? v.c : "")}"><button class="btn" type="button" id="nNext">Siguiente libre</button></div>
+        <div class="chk" id="nChk" aria-live="polite"></div></div>
+      <div class="two"><div class="fld"><label for="nQty">Cantidad${qtyLocked ? " (tiene traslados)" : ""}</label><input id="nQty" type="number" inputmode="numeric" min="1" value="${esc(v.q0 || v.q || 1)}" ${qtyLocked?"disabled":""}></div>
+        <div class="fld"><label for="nEstado">Estado</label><select id="nEstado">${estados.map(x => `<option ${x===(v.e||"BUENO")?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div>
+      <div class="two"><div class="fld"><label for="nMarca">Marca</label><input id="nMarca" type="text" maxlength="60" value="${esc(v.m||"")}"></div>
+        <div class="fld"><label for="nModelo">Modelo</label><input id="nModelo" type="text" maxlength="60" value="${esc(v.mo||"")}"></div></div>
+      <div class="two"><div class="fld"><label for="nSerie">N.º de serie</label><input id="nSerie" type="text" maxlength="60" value="${esc(v.s||"")}"></div>
+        <div class="fld"><label for="nUbic">Ubicación</label><input id="nUbic" type="text" maxlength="60" placeholder="Cardio, Recepción…" value="${esc(v.u||"")}"></div></div>
+      <div class="fld"><label for="nObs">Observaciones</label><input id="nObs" type="text" maxlength="200" value="${esc(v.o||"")}"></div>
+      ${assets ? `<div class="fld"><label for="nFotos">${editing ? "Reemplazar fotos (opcional, hasta 2)" : "Fotos (hasta 2: equipo y etiqueta)"}</label><input id="nFotos" type="file" accept="image/*" multiple><div class="prev" id="nPrev"></div></div>` : `<p class="note">Las fotos solo las puede subir quien tiene permiso de edición del enlace.</p>`}
+      <div class="err" id="nErr" hidden></div>
+      <div class="acts"><button class="btn primary" type="submit" id="nGo">${editing ? "Guardar cambios" : "Guardar ítem"}</button><button class="btn" type="button" data-close>Cancelar</button></div>
+    </form>`);
+  const selfId = editing ? v.i : null;
+  const required = () => $("nCat").value !== "ACCESORIOS";
+  const check = () => {
+    const raw = $("nCode").value.trim(), el = $("nChk"), inp = $("nCode");
+    $("nCodeReq").textContent = required() ? "*" : "(opcional en accesorios)";
+    if (!raw){ el.className = "chk" + (required() ? " bad" : ""); el.textContent = required() ? "El código es obligatorio." : ""; inp.removeAttribute("aria-invalid"); return required() ? "El código es obligatorio para esta categoría." : null; }
+    if (!CODE_RE.test(raw.toUpperCase())){ el.className = "chk bad"; el.textContent = "Formato: 2 a 5 letras y el número (ej. TEC 0002355)."; inp.setAttribute("aria-invalid","true"); return "Revisa el formato del código."; }
+    const c = conflictFor(codeKey(raw), selfId);
+    if (c){ el.className = "chk bad"; el.textContent = `✗ Ya existe en ${sedeName(c.sid)}: ${c.d}`; inp.setAttribute("aria-invalid","true"); return `El código ${fmtCode(raw)} ya existe en ${sedeName(c.sid)} (${c.d}).`; }
+    el.className = "chk ok"; el.textContent = `✓ ${fmtCode(raw)} disponible`; inp.removeAttribute("aria-invalid"); return null;
+  };
+  $("nCode").addEventListener("input", check);
+  $("nCat").addEventListener("change", check);
+  $("nNext").addEventListener("click", () => { $("nCode").value = nextCode(catPrefix($("nCat").value)); check(); });
+  check();
+  $("nFotos")?.addEventListener("change", e => { const fs = [...e.target.files].slice(0,2); $("nPrev").innerHTML = ""; fs.forEach(f => { const i = document.createElement("img"); i.src = URL.createObjectURL(f); i.alt = ""; $("nPrev").appendChild(i); }); });
+  $("nForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const fail = t => { $("nErr").textContent = t; $("nErr").hidden = false; $("nGo").disabled = false; $("nGo").textContent = editing ? "Guardar cambios" : "Guardar ítem"; };
+    const d = $("nDesc").value.trim().toUpperCase(); if (!d) return fail("Escribe la descripción.");
+    const bad = check(); if (bad) return fail(bad);
+    $("nGo").disabled = true; $("nGo").textContent = "Guardando…"; $("nErr").hidden = true;
+    const raw = $("nCode").value.trim(), code = raw ? fmtCode(raw) : "", key = codeKey(code);
+    const oldKey = editing ? codeKey(v.c) : "";
+    const fields = { k:$("nCat").value, d, c:code, m:$("nMarca").value.trim().toUpperCase(), mo:$("nModelo").value.trim().toUpperCase(), s:$("nSerie").value.trim().toUpperCase(), u:$("nUbic").value.trim().toUpperCase(), e:$("nEstado").value, o:$("nObs").value.trim() };
+    const q = Math.max(1, parseInt($("nQty").value,10)||1);
+    const fotos = [];
+    try {
+      const fs = $("nFotos") ? [...$("nFotos").files].slice(0,2) : [];
+      for (const f of fs){ const b = await shrink(f); const r = await assets.upload(b, {type:"image/jpeg"}); fotos.push(r.id); }
+    } catch(err){ return fail("No se pudo subir la foto. Prueba con otra imagen o guarda sin foto."); }
+    try {
+      if (!editing){
+        const ref = db.collection("items").doc(); const id = "N-" + ref.id;
+        if (key) await claimCode(key, id, SEDE.id, d);
+        await ref.set({ id, sede:SEDE.id, ...fields, q, fotos, at:nowISO(), by:myId||"" });
+        addHist(id, { t:"alta", sede:SEDE.id, c:code, d, q, e:fields.e });
+      } else if (v.isNew){
+        const n = newItems.find(x => x.id === v.i); if (!n) throw { msg: "Ese ítem ya no existe." };
+        if (key && key !== oldKey) await claimCode(key, v.i, n.sede, d);
+        const upd = { ...fields, editedAt: nowISO(), editedBy: myId||"" }; if (!qtyLocked) upd.q = q; if (fotos.length) upd.fotos = fotos;
+        await db.doc("items/" + n.docId).update(upd);
+        if (oldKey && oldKey !== key) await releaseCode(oldKey, v.i);
+        addHist(v.i, { t:"edicion", sede:SEDE.id, ch: diffFields({ ...v, q: v.q0 ?? v.q }, qtyLocked ? fields : { ...fields, q }), fotos: fotos.length > 0 });
+      } else {
+        const sid = baseSedeOf(v.i) || SEDE.id;
+        if (key && key !== oldKey) await claimCode(key, v.i, sid, d);
+        const prev = EDITS[v.i] || {};
+        const doc = { ...prev, ...fields, sede: sid, at: nowISO(), by: myId||"" };
+        if (!qtyLocked) doc.q = q;
+        if (fotos.length) doc.fotos = fotos;
+        delete doc.docId;
+        await db.doc("edits/" + v.i).set(doc);
+        if (oldKey && oldKey !== key) await releaseCode(oldKey, v.i);
+        addHist(v.i, { t:"edicion", sede:SEDE.id, ch: diffFields({ ...v, q: v.q0 ?? v.q }, qtyLocked ? fields : { ...fields, q }), fotos: fotos.length > 0 });
+      }
+      closeSheet(); toast(editing ? "Cambios guardados" : "Ítem agregado a " + SEDE.n);
+    } catch(err){ $("nGo").disabled = false; $("nGo").textContent = editing ? "Guardar cambios" : "Guardar ítem"; if (err && err.msg) { $("nErr").textContent = err.msg; $("nErr").hidden = false; } else readOnly(err); }
+  });
+}
+$("addBtn").addEventListener("click", () => { if (needWrite()) itemForm(); });
+$("trasBtn").addEventListener("click", trasladoForm);
+$("saveCountBtn").addEventListener("click", saveCountForm);
+$("countList").addEventListener("click", e => { const b = e.target.closest("[data-count]"); if (!b) return; const c = conteos.find(x => x.docId === b.dataset.count); if (c) countDetail(c); });
+
+/* ---------- list interactions ---------- */
+$("list").addEventListener("click", e => {
+  if (e.target.closest('[data-act="add-empty"]')) return itemForm();
+  const br = e.target.closest("[data-baja]"); if (br){ const b = bajas.find(x => x.docId === br.dataset.baja); if (b) bajaDetail(b); return; }
+  const row = e.target.closest(".row"); if (!row) return;
+  const it = ITEMS.find(i => i.i === row.dataset.id); if (!it) return;
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "open") return detail(it.i);
+  if (act === "inc") setFound(it, got(it)+1);
+  else if (act === "dec") setFound(it, got(it)-1);
+  else if (act === "toggle") setFound(it, status(it)==="done" ? 0 : it.q);
+  else return;
+  refreshRow(it.i);
+});
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; cat = b.dataset.k; renderChips(); renderList(); });
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { filter = b.dataset.f; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x===b)); renderList(); }));
+let qT; $("q").addEventListener("input", e => { query = e.target.value; clearTimeout(qT); qT = setTimeout(renderList, 120); });
+$("searchForm").addEventListener("submit", e => {
+  e.preventDefault(); const raw = $("q").value.trim(), nq = norm(raw); if (!nq) return;
+  const k = codeKey(raw);
+  const hits = ITEMS.filter(i => (i.c && codeKey(i.c)===k) || (i.b && norm(i.b)===nq) || (i.s && norm(i.s)===nq));
+  if (hits.length === 1){
+    const it = hits[0]; setFound(it, got(it)+1); $("q").value = ""; query = ""; renderList(); renderSummary(); renderChips();
+    const el = document.querySelector(`.row[data-id="${CSS.escape(it.i)}"]`); if (el){ el.classList.add("flash"); el.scrollIntoView({block:"center",behavior:"smooth"}); }
+    toast(`✓ ${it.c || it.s} · ${it.d}`);
+  } else if (hits.length > 1) toast(`${raw} coincide con ${hits.length} ítems; tócalo en la lista`, true);
+  else {
+    const bj = bajas.find(b => b.snap && codeKey(b.snap.c) === k);
+    const o = (OWNERS.get(k) || []).find(x => x.sid !== SEDE.id);
+    if (bj && !o) return toast(`${raw} (${bj.snap.d}) fue dado de baja en ${sedeName(bj.sede)} el ${fmtDate(bj.at)}`, true);
+    toast(o ?`${raw} está registrado en ${sedeName(o.sid)} (${o.d}), no en ${SEDE.n}` : `${raw} no está en el inventario de ${SEDE.n}`, true);
+  }
+});
+
+/* ---------- footer actions ---------- */
+let confirmAction = null;
+function ask(text, fn){ $("confirmText").textContent = text; $("confirmBox").hidden = false; confirmAction = fn; $("confirmBox").scrollIntoView({block:"center"}); }
+$("resetNo").addEventListener("click", () => { $("confirmBox").hidden = true; confirmAction = null; });
+$("resetYes").addEventListener("click", async () => { $("confirmBox").hidden = true; const fn = confirmAction; confirmAction = null; if (fn) await fn(); });
+$("resetBtn").addEventListener("click", () => ask(`Se borrarán las marcas de conteo de ${SEDE.n} para todos. ¿Continuar?`, async () => {
+  checks = {}; Object.keys(pending).forEach(k => delete pending[k]);
+  if (db){ try { await db.doc("checks/s" + SEDE.id).set({ c:{}, at:nowISO() }); } catch(e){ readOnly(e); return; } } else local.set("chk-" + SEDE.id, {});
+  renderSummary(); renderChips(); renderList(); toast("Conteo reiniciado");
+}));
+$("delSedeBtn").addEventListener("click", () => {
+  if (!SEDE.dyn) return;
+  if (ITEMS.length) return toast("Primero traslada los ítems de esta sede.", true);
+  if (bajasHere().length) return toast("Esta sede tiene activos dados de baja registrados; no se puede eliminar.", true);
+  ask(`¿Eliminar la sede ${SEDE.n}? No tiene ítems.`, async () => {
+    try { await db.doc("sedes/" + SEDE.docId).delete(); toast("Sede eliminada"); DYN_SEDES = DYN_SEDES.filter(s => s.id !== SEDE.id); mergeSedes(); loadSede("28"); } catch(e){ readOnly(e); }
+  });
+});
+function showOut(text, okMsg){
+  const out = $("out"); out.value = text; out.hidden = false;
+  const fallback = () => { out.focus(); out.select(); toast("Texto seleccionado: cópialo manualmente"); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast(okMsg), fallback); else fallback();
+}
+$("copyBtn").addEventListener("click", () => {
+  const lines = [`FALTANTES · ${SEDE.n.toUpperCase()} · ${new Date().toLocaleDateString("es-EC")}`]; let n = 0;
+  for (const k of catsPresent()){ const miss = ITEMS.filter(i => i.k===k && status(i)!=="done"); if (!miss.length) continue;
+    lines.push("", `${catLabel(k).toUpperCase()} (${miss.length})`);
+    miss.forEach(i => { n++; lines.push(`- ${i.c || "s/c"} | ${i.d} | S/N ${i.s || "-"} | ${cap(i.u)} | encontrado ${got(i)} de ${i.q}`); }); }
+  if (!n) lines.push("", "Inventario completo: no hay faltantes.");
+  showOut(lines.join("\n"), `Copiados ${n} faltantes`);
+});
+$("copyChanges").addEventListener("click", () => {
+  const sid = SEDE.id, L = [];
+  L.push(["TIPO","FECHA","CÓDIGO","DESCRIPCIÓN","SERIE","CANTIDAD","DESDE","HACIA","NOTA"].join("\t"));
+  moves.filter(m => m.from===sid || m.to===sid).sort((a,b)=>(a.at||"").localeCompare(b.at||"")).forEach(m => L.push(["TRASLADO", m.at.slice(0,10), m.c, m.d, (m.snap&&m.snap.s)||"", m.qty, sedeName(m.from), sedeName(m.to), m.note||""].join("\t")));
+  newItems.filter(n => n.sede===sid).forEach(n => L.push(["NUEVO", n.at.slice(0,10), n.c, n.d, n.s, n.q, "", SEDE.n, [catLabel(n.k), n.m, n.mo, n.u, n.e, n.o].filter(Boolean).join(" / ")].join("\t")));
+  Object.entries(EDITS).filter(([,e]) => e.sede===sid).forEach(([id,e]) => L.push(["EDITADO", (e.at||"").slice(0,10), e.c||"", e.d||id, e.s||"", e.q||"", "", SEDE.n, [catLabel(e.k), e.m, e.mo, e.u, e.e, e.o].filter(Boolean).join(" / ")].join("\t")));
+  showOut(L.join("\n"), L.length > 1 ? `Copiados ${L.length-1} cambios (pega en Excel)` : "No hay cambios en esta sede");
+});
+// full current inventory of the sede as CSV (opens in Excel)
+function csvCell(v){ const s = String(v ?? ""); return /[";\n\r]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }
+$("xlsBtn").addEventListener("click", async () => {
+  const head = ["CODIGO","CATEGORIA","DESCRIPCION","MARCA","MODELO","SERIE","UBICACION","ESTADO","CANTIDAD","ENCONTRADO","OBSERVACIONES","ORIGEN"];
+  const rows = [...ITEMS].sort((a,b) => (CAT_ORDER.indexOf(a.k)+1||99) - (CAT_ORDER.indexOf(b.k)+1||99)).map(i => [i.c, catLabel(i.k), i.d, i.m, i.mo, i.s, i.u, i.e, i.q, got(i), i.o, i.movedIn ? `Trasladado de ${sedeName(i.origin)}` : i.isNew ? "Nuevo" : i.edited ? "Editado" : "Excel original"]);
+  bajasHere().forEach(b => { const s = b.snap || {}; rows.push([s.c, catLabel(s.k), s.d, s.m, s.mo, s.s, s.u, s.e, b.qty, "", [b.motivo, b.det].filter(Boolean).join(" - "), `DADO DE BAJA ${(b.at||"").slice(0,10)}`]); });
+  const text = "﻿" + [head, ...rows].map(r => r.map(csvCell).join(";")).join("\r\n");
+  const name = `ACTIVOS ${SEDE.num} ${SEDE.n.toUpperCase()} ${new Date().toISOString().slice(0,10)}.csv`;
+  if (downloads){
+    try { await downloads.save({ filename: name, data: text }); toast("Archivo listo: guárdalo en la carpeta de la sede"); return; }
+    catch(e){ if (e && e.code === "declined") return; if (e && e.code === "rate_limited") return toast("Espera un momento e inténtalo de nuevo", true); }
+  }
+  showOut(text.slice(1).replace(/;/g, "\t"), "Inventario copiado (pégalo en Excel)");
+});
+
+/* ---------- versión sin sesión: base local en este dispositivo (misma interfaz que la base compartida) ---------- */
+async function localRuntime(){
+  const KEY = "mdi-db-v1";
+  let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch(e){ store = {}; }
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){ toast("El almacenamiento del navegador está lleno: exporta tus cambios.", true); } };
+  const listeners = new Set();
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const parentOf = p => p.split("/").slice(0, -1).join("/");
+  const meta = { fromCache:false, hasPendingWrites:false };
+  const docSnap = p => ({ id: p.split("/").pop(), exists: p in store, data: () => p in store ? clone(store[p]) : undefined, metadata: meta });
+  const collSnap = c => { const docs = Object.keys(store).filter(p => parentOf(p) === c).sort().map(docSnap); return { docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: meta }; };
+  const notify = p => { const c = parentOf(p); listeners.forEach(l => { if (l.kind === "doc" && l.path === p) l.fn(docSnap(p)); else if (l.kind === "coll" && l.path === c) l.fn(collSnap(c)); }); };
+  const notifyAll = () => listeners.forEach(l => l.fn(l.kind === "doc" ? docSnap(l.path) : collSnap(l.path)));
+  const merge = (a, b) => { for (const k in b){ const v = b[k]; if (v && typeof v === "object" && !Array.isArray(v) && a[k] && typeof a[k] === "object" && !Array.isArray(a[k])) merge(a[k], v); else a[k] = clone(v); } return a; };
+  const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(14)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+  const docRef = p => ({ id: p.split("/").pop(), path: p,
+    get: async () => docSnap(p),
+    set: async d => { store[p] = clone(d); persist(); notify(p); },
+    update: async d => { if (!(p in store)) throw { code:"invalid_argument", message:"no existe" }; merge(store[p], d); persist(); notify(p); },
+    delete: async () => { delete store[p]; persist(); notify(p); },
+    acquire: async () => ({ acquired: true }),
+    onSnapshot: fn => { const l = { kind:"doc", path:p, fn }; listeners.add(l); setTimeout(() => fn(docSnap(p)), 0); return () => listeners.delete(l); },
+    collection: sub => collRef(p + "/" + sub) });
+  const collRef = c => ({ path: c,
+    doc: id => docRef(c + "/" + (id || rid())),
+    add: async d => { const r = docRef(c + "/" + rid()); await r.set(d); return r; },
+    onSnapshot: fn => { const l = { kind:"coll", path:c, fn }; listeners.add(l); setTimeout(() => fn(collSnap(c)), 0); return () => listeners.delete(l); } });
+  // merge another device's export: histories and count marks are combined, other documents keep the newest
+  const importDocs = docs => {
+    let n = 0;
+    for (const p in docs){
+      const d = docs[p]; if (!d || typeof d !== "object") continue;
+      if (!(p in store)) store[p] = clone(d);
+      else if (p.startsWith("hist/") || p.startsWith("checks/") || p.startsWith("people/")) merge(store[p], d);
+      else if ((d.at || "") > (store[p].at || "")) store[p] = clone(d);
+      else continue;
+      n++;
+    }
+    persist(); notifyAll(); return n;
+  };
+  let dev = local.get("mdi-dev", null); if (!dev){ dev = "local-" + rid().slice(0, 10); local.set("mdi-dev", dev); }
+  const luser = { id: async () => dev, me: async () => ({ id: dev }), can: async () => true, isOwner: async () => true, canEdit: async () => true,
+    profiles: async ids => { const o = {}; ids.forEach(id => { const d = store["people/" + id]; o[id] = { id, name: (d && d.name) || (id === dev ? "Este dispositivo" : "Otro dispositivo") }; }); return o; } };
+  // photos live in IndexedDB on this device
+  const idb = await new Promise(res => { try { const rq = indexedDB.open("mdi-blobs", 1); rq.onupgradeneeded = () => rq.result.createObjectStore("b"); rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); } catch(e){ res(null); } });
+  const idbReq = (mode, fn) => new Promise((res, rej) => { const t = idb.transaction("b", mode); const r = fn(t.objectStore("b")); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); });
+  if (idb) await new Promise(res => { const rq = idb.transaction("b", "readonly").objectStore("b").openCursor(); rq.onsuccess = () => { const c = rq.result; if (c){ LOCAL_BLOBS[c.key] = URL.createObjectURL(c.value); c.continue(); } else res(); }; rq.onerror = () => res(); });
+  const putBlob = async (id, blob) => { await idbReq("readwrite", st => st.put(blob, id)); LOCAL_BLOBS[id] = URL.createObjectURL(blob); };
+  const lassets = idb ? { upload: async blob => { const id = "L" + rid(); await putBlob(id, blob); return { id, url: LOCAL_BLOBS[id], sizeBytes: blob.size, contentType: blob.type }; } } : null;
+  const ldl = { save: async ({ filename, data }) => {
+    const b = data instanceof Blob ? data : new Blob([data], { type: /\.csv$/i.test(filename) ? "text/csv;charset=utf-8" : "application/json" });
+    const u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    return { status: "saved" }; } };
+  const ldb = { doc: docRef, collection: collRef };
+  LOCAL = { db: ldb, dev, store: () => store, importDocs, putBlob, getBlob: id => idb ? idbReq("readonly", st => st.get(id)) : Promise.resolve(null) };
+  return { db: ldb, user: luser, assets: lassets, downloads: ldl };
+}
+const localName = () => { if (!LOCAL) return ""; const d = LOCAL.store()["people/" + LOCAL.dev]; return (d && d.name) || ""; };
+function initOfflineBox(){
+  $("offName").value = localName();
+  $("offName").addEventListener("change", async e => { const v = e.target.value.trim(); if (!v) return; await db.doc("people/" + LOCAL.dev).set({ name: v, at: nowISO() }); toast("Nombre guardado"); renderAll(); });
+  $("expBtn").addEventListener("click", async () => {
+    const store = LOCAL.store(), docs = {};
+    for (const p in store) if (!p.startsWith("codes/")) docs[p] = store[p];
+    const ids = new Set(); JSON.stringify(docs, (k, v) => { if (k === "fotos" && Array.isArray(v)) v.forEach(x => ids.add(x)); return v; });
+    const blobs = {};
+    for (const id of ids){ const b = await LOCAL.getBlob(id); if (b) blobs[id] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
+    const name = localName() || LOCAL.dev;
+    const out = { app: "master-de-inventario", version: 1, device: LOCAL.dev, name, exportedAt: nowISO(), docs, blobs };
+    const n = Object.keys(docs).filter(p => !p.startsWith("people/")).length;
+    if (!n) return toast("No hay cambios para exportar en este dispositivo.", true);
+    await downloads.save({ filename: `MASTER INVENTARIO ${name.toUpperCase().replace(/[^A-Z0-9 ÁÉÍÓÚÑ]/g, "")} ${nowISO().slice(0, 16).replace(/[:T]/g, "-")}.json`, data: JSON.stringify(out) });
+    toast(`Exportados ${n} registros y ${Object.keys(blobs).length} fotos`);
+  });
+  $("impBtn").addEventListener("click", () => $("impFile").click());
+  $("impFile").addEventListener("change", async e => {
+    const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+    try {
+      const j = JSON.parse(await file.text());
+      if (j.app !== "master-de-inventario" || !j.docs) throw new Error("formato");
+      for (const id in (j.blobs || {})){ const b = await (await fetch(j.blobs[id])).blob(); await LOCAL.putBlob(id, b); }
+      const n = LOCAL.importDocs(j.docs);
+      toast(`Importados ${n} registros de ${j.name || "otro dispositivo"}`);
+    } catch(err){ toast("Ese archivo no es una exportación del Master de Inventario.", true); }
+  });
+}
+
+/* ---------- sincronizar carpetas: only in the installed desktop app on the PC that holds the folders ---------- */
+let desktop = null, syncing = false;
+function drawAppIcon(){
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#0E7A5C"; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 240, 240, 52) : g.rect(8, 8, 240, 240); g.fill();
+  g.fillStyle = "#DDF1E9"; [[56,64],[56,116],[56,168]].forEach(([x,y]) => { g.fillRect(x, y, 28, 28); g.fillRect(x + 44, y + 8, 100, 12); });
+  g.strokeStyle = "#0E7A5C"; g.lineWidth = 7; g.lineCap = "round"; g.lineJoin = "round";
+  [[56,64],[56,116]].forEach(([x,y]) => { g.beginPath(); g.moveTo(x + 6, y + 15); g.lineTo(x + 12, y + 21); g.lineTo(x + 23, y + 8); g.stroke(); });
+  return c.toDataURL("image/png");
+}
+function syncLog(t){ const el = $("syncLog"); el.hidden = false; el.textContent += t; el.scrollTop = el.scrollHeight; }
+async function syncClick(){
+  if (syncing) return;
+  if (!(desktop && desktop.fs && desktop.childProcess)){
+    let st = null; try { st = await desktop?.install?.state(); } catch(e){}
+    if (st === "available"){ try { const r = await desktop.install.request(); if (r === "installed") toast("Instalando la app de escritorio: ábrela y toca de nuevo Sincronizar carpetas."); } catch(e){ toast("No se pudo instalar la app.", true); } return; }
+    toast("La sincronización se hace desde la app de escritorio de Claude en la PC con las carpetas (menú del artefacto → Instalar como app).", true);
+    return;
+  }
+  syncing = true; $("syncBtn").disabled = true; $("syncLog").textContent = "";
+  try {
+    if ((await desktop.os.platform()) !== "win32") throw new Error("La sincronización solo funciona en la PC con Windows que tiene las carpetas.");
+    const home = (await desktop.os.info()).homedir;
+    const base = home + "\\Master de Inventario", script = base + "\\sync_carpetas.ps1", exp = base + "\\_sync_export";
+    if (!(await desktop.fs.exists(script))) throw new Error("No encuentro " + script + " en esta PC.");
+    syncLog("Preparando datos de la página…\n");
+    if (await desktop.fs.exists(exp)) await desktop.fs.rm(exp, { recursive: true, force: true });   // our own scratch folder
+    await desktop.fs.mkdir(exp + "\\_fotos", { recursive: true });
+    const ids = new Set(), fotoIds = new Set(); let nDocs = 0;
+    for (const coll of ["sedes","items","edits","moves","bajas","conteos","checks","hist"]){
+      const snap = await db.collection(coll).get();
+      if (!snap.size) continue;
+      await desktop.fs.mkdir(exp + "\\" + coll, { recursive: true });
+      for (const d of snap.docs){
+        const data = d.data(); nDocs++;
+        await desktop.fs.writeFile(exp + "\\" + coll + "\\" + d.id + ".json", JSON.stringify(data), "utf8");
+        JSON.stringify(data, (k, v) => { if (k === "by" && v) ids.add(v); if (coll === "bajas" && k === "fotos" && Array.isArray(v)) v.forEach(x => fotoIds.add(x)); return v; });
+      }
+    }
+    syncLog(`${nDocs} registros exportados.\n`);
+    for (const id of fotoIds){
+      try { const buf = new Uint8Array(await (await fetch(blobSrc(id))).arrayBuffer()); await desktop.fs.writeFile(exp + "\\_fotos\\" + id + ".jpg", buf); }
+      catch(e){ syncLog(`No se pudo bajar la foto ${id}.\n`); }
+    }
+    if (fotoIds.size) syncLog(`${fotoIds.size} fotos de bajas descargadas.\n`);
+    const names = {}; if (user && ids.size){ try { const ps = await user.profiles([...ids]); for (const id in ps) if (ps[id] && ps[id].name) names[id] = ps[id].name; } catch(e){} }
+    await desktop.fs.writeFile(exp + "\\names.json", JSON.stringify(names), "utf8");
+    syncLog("Actualizando los Excel de las sedes…\n\n");
+    const q = s => "'" + String(s).replace(/'/g, "''") + "'";
+    const cmd = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & ${q(script)} -Export ${q(exp)} -Photos ${q(exp + "\\_fotos")} -Names ${q(exp + "\\names.json")}`;
+    const p = desktop.childProcess.spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd]);
+    p.stdout.on("data", syncLog); p.stderr.on("data", t => syncLog(t));
+    const code = await new Promise(res => { p.on("exit", c => res(c)); p.on("error", e => { syncLog("\n" + e.message + "\n"); res(-1); }); });
+    syncLog(code === 0 ? "\n✓ Carpetas sincronizadas.\n" : `\nTerminó con errores (código ${code}). Revisa el detalle de arriba; si un Excel estaba abierto, ciérralo y vuelve a sincronizar.\n`);
+    toast(code === 0 ? "Carpetas sincronizadas" : "La sincronización terminó con errores", code !== 0);
+  } catch(e){ syncLog("\n" + (e.message || e) + "\n"); toast("No se pudo sincronizar", true); }
+  finally { syncing = false; $("syncBtn").disabled = false; }
+}
+$("syncBtn").addEventListener("click", syncClick);
+
+/* ---------- boot ---------- */
+(async function boot(){
+  try {
+    STATIC_SEDES = await getJSON("data/sedes.json");
+    try { STATIC_CODES = await getJSON("data/codes.json"); } catch(e){ STATIC_CODES = {}; }
+  } catch(e){ $("list").innerHTML = `<div class="empty">No se pudo cargar la lista de sedes. Revisa la conexión.</div>`; return; }
+  mergeSedes(); rebuildOwners();
+  const hashSede = () => (location.hash.match(/^#s([\w-]+)$/)||[])[1];
+  wantedSede = hashSede() || local.get("sede", "28");
+  loadSede(SEDES.some(s => s.id===wantedSede) ? wantedSede : "28");
+  if (SEDES.some(s => s.id===wantedSede)) wantedSede = null;
+  window.addEventListener("hashchange", () => { const h = hashSede(); if (h && (!SEDE || h !== SEDE.id) && SEDES.some(s => s.id===h)) loadSede(h); });
+
+  const cl = window.claude;
+  if (OFFLINE && !(cl && cl.use)){
+    ({ db, user, assets, downloads } = await localRuntime());
+    showBanner("Versión sin sesión: todo se guarda en este dispositivo. Exporta tus cambios (al final de la página) para consolidarlos.", true);
+    $("offBox").hidden = false; initOfflineBox();
+  } else {
+    if (!cl || !cl.use){ showBanner("Abierto fuera de Claude: el conteo se guarda solo en este teléfono y no se pueden crear sedes, ítems ni traslados."); return; }
+    const timer = setTimeout(() => showBanner("Conectando con el guardado compartido…"), 4000);
+    [db, user, assets, downloads] = await Promise.all([cl.use("db").catch(()=>null), cl.use("user").catch(()=>null), cl.use("assets").catch(()=>null), cl.use("downloads").catch(()=>null)]);
+    clearTimeout(timer);
+    if (!db){ showBanner("Sin guardado compartido (inicia sesión en claude.ai): el conteo queda solo en este teléfono."); return; }
+    showBanner("");
+    $("syncBox").hidden = false;
+    cl.use("desktop").then(d => { desktop = d; if (d && d.app && d.app.dock) d.app.dock.setIcon(drawAppIcon()).catch(() => {}); }).catch(() => {});
+  }
+  try { myId = user ? await user.id() : null; } catch(e){}
+  try { if (user){ const c = await user.can("data.write"); if (c === false){ canWrite = false; showBanner("Tu acceso es solo de lectura: puedes ver, pero no marcar, crear ni trasladar."); } } } catch(e){}
+  if (SEDE) subscribeChecks();
+  const slow = setTimeout(() => showBanner("No se pudo conectar todavía con el guardado compartido; los cambios recientes podrían no aparecer."), 10000);
+  const clearSlow = s => { if (!s.metadata.fromCache){ clearTimeout(slow); if ($("banner").textContent.startsWith("No se pudo conectar")) showBanner(""); } };
+  db.collection("moves").onSnapshot(s => { clearSlow(s); moves = s.docs.map(d => ({...d.data(), docId:d.id})); renderAll(); }, e => {});
+  db.collection("items").onSnapshot(s => { clearSlow(s); newItems = s.docs.map(d => ({...d.data(), docId:d.id})); renderAll(); }, e => {});
+  db.collection("edits").onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); EDITS = m; renderAll(); }, e => {});
+  db.collection("conteos").onSnapshot(s => { conteos = s.docs.map(d => ({...d.data(), docId:d.id})); renderCounts(); }, e => {});
+  db.collection("bajas").onSnapshot(s => { bajas = s.docs.map(d => ({...d.data(), docId:d.id})); renderAll(); }, e => {});
+  db.collection("codes").onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); CLAIMS = m; }, e => {});
+  db.collection("sedes").onSnapshot(s => {
+    DYN_SEDES = s.docs.map(d => ({ ...d.data(), dyn:true, docId:d.id })).filter(x => x.id && x.n);
+    mergeSedes();
+    const h = wantedSede && SEDES.some(x => x.id === wantedSede) ? wantedSede : hashSede();
+    if (h === wantedSede) wantedSede = null;
+    if (SEDE && SEDE.dyn && !SEDES.some(x => x.id === SEDE.id) && pendingSede !== SEDE.id) loadSede("28");
+    else if (h && (!SEDE || SEDE.id !== h) && SEDES.some(x => x.id === h)) loadSede(h);
+    else if (SEDE){ const cur = SEDES.find(x => x.id === SEDE.id); if (cur) { SEDE = cur; $("sedeName").textContent = cur.n; } renderLog(); }
+    if (pendingSede && SEDES.some(x => x.id === pendingSede)) pendingSede = null;
+  }, e => {});
+})();
+</script>
+
+<style>
+#mdi-lock{position:fixed;inset:0;z-index:9999;background:#F2F5F3;color:#15201C;display:flex;align-items:center;justify-content:center;padding:24px 16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+#mdi-lock .mdi-box{width:100%;max-width:380px;background:#fff;border:1px solid #DAE1DD;border-radius:16px;padding:24px 20px;text-align:center}
+#mdi-lock .eye{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5E6B65;font-weight:600}
+#mdi-lock .mdi-box *{box-sizing:border-box}#mdi-lock h1{font-family:inherit;font-size:clamp(22px,6vw,28px);margin:6px 0 4px;line-height:1.15}
+#mdi-lock p{font-size:15px;color:#5E6B65;margin:0 0 16px}
+#mdi-lock input[type=password]{width:100%;font-size:24px;letter-spacing:.3em;text-align:center;padding:12px;border:1px solid #DAE1DD;border-radius:12px;background:#fff;color:#15201C}
+#mdi-lock button{width:100%;min-height:48px;margin-top:12px;font-size:17px;font-weight:600;border:0;border-radius:12px;background:#0E7A5C;color:#fff;cursor:pointer}
+#mdi-lock button[disabled]{opacity:.6}
+#mdi-lock label{display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px;color:#5E6B65;margin-top:12px}
+#mdi-lock .err{color:#B42318;font-size:14px;min-height:20px;margin-top:10px}
+</style>
+<div id="mdi-lock" role="dialog" aria-modal="true" aria-labelledby="mdiT"><form class="mdi-box" id="mdiF" autocomplete="off">
+  <div class="eye" id="mdiE">Wellness Group · Activos</div>
+  <h1 id="mdiT">Master de Inventario</h1>
+  <p id="mdiP">Ingresa tu PIN de acceso</p>
+  <input type="password" id="mdiPin" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="PIN" required>
+  <label><input type="checkbox" id="mdiR"> Recordar en este dispositivo</label>
+  <button type="submit" id="mdiB">Entrar</button>
+  <div class="err" id="mdiErr" role="alert"></div>
+</form></div>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var SED = (window.OFFLINE && OFFLINE.files && OFFLINE.files["data/sedes.json"]) || [];
+  var b64d = function(s){ return Uint8Array.from(atob(s), function(c){ return c.charCodeAt(0); }); };
+  var b64e = function(u){ var s = ""; u = new Uint8Array(u); for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); };
+  var KEYS = {}, CODES = null, MODE = null, ALLOWED = new Set(), KJ = null, fails = 0;
+  var hashSede = function(){ var m = location.hash.match(/^#s([\w-]+)$/); return m ? m[1] : null; };
+  var sedeName = function(id){ var s = SED.filter(function(x){ return x.id === id; })[0]; return s ? s.n : ""; };
+  // textos según por dónde entró (QR de sede o del Master)
+  var hs = hashSede();
+  if (location.hash === "#master"){ $("mdiE").textContent = "Acceso restringido"; $("mdiT").textContent = "Master de Inventario"; $("mdiP").textContent = "Ingresa el PIN del Master (todas las sedes)"; }
+  else if (hs && sedeName(hs)){ $("mdiE").textContent = "Inventario de activos"; $("mdiT").textContent = sedeName(hs); $("mdiP").textContent = "Ingresa el PIN de la sede"; }
+  if (!(window.crypto && crypto.subtle)){ $("mdiErr").textContent = "Este navegador no permite abrir el inventario cifrado. Ábrelo en Safari o Chrome actualizados."; $("mdiB").disabled = true; return; }
+
+  function dec(key, buf){ var u = new Uint8Array(buf); return crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, key, u.slice(12)); }
+  function kek(pin, salt, iter){
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveKey"]).then(function(base){
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    });
+  }
+  function imp(raw){ return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); }
+  function unwrap(k, s){ return dec(k, b64d(s)).then(function(r){ return new Uint8Array(r); }, function(){ return null; }); }
+  function getKeys(){ if (KJ) return Promise.resolve(KJ); return fetch("keys.json", { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error("sin keys"); return r.json(); }).then(function(j){ KJ = j; return j; }); }
+
+  async function tryPin(pin){
+    var j = await getKeys();
+    var kM = await kek(pin, b64d(j.saltM), j.iter);
+    var codes = await unwrap(kM, j.codes);
+    var raw = { mode: null, codes: null, sedes: {} };
+    if (codes){
+      raw.mode = "master"; raw.codes = b64e(codes);
+      for (var id in j.sedes){ var k = await unwrap(kM, j.sedes[id].m); if (k) raw.sedes[id] = b64e(k); }
+      return raw;
+    }
+    var kS = await kek(pin, b64d(j.saltS), j.iter);
+    for (var sid in j.sedes){ var ks = await unwrap(kS, j.sedes[sid].s); if (ks){ raw.mode = "sede"; raw.sedes[sid] = b64e(ks); return raw; } }
+    return null;
+  }
+  async function applyRaw(raw){
+    MODE = raw.mode; KEYS = {}; ALLOWED = new Set();
+    for (var id in raw.sedes){ KEYS[id] = await imp(b64d(raw.sedes[id])); ALLOWED.add(id); }
+    CODES = raw.codes ? await imp(b64d(raw.codes)) : null;
+  }
+  function decJSON(key, url){ return fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function(b){ return dec(key, b); }).then(function(p){ return JSON.parse(new TextDecoder().decode(p)); }); }
+  window.MDI_GET = function(path){
+    if (path === "data/sedes.json") return Promise.resolve(MODE === "master" ? SED : SED.filter(function(s){ return ALLOWED.has(s.id); }));
+    var m = path.match(/^data\/s([\w-]+)\.json$/);
+    if (m){ var k = KEYS[m[1]]; if (!k) return Promise.reject(new Error("Sin acceso a esta sede")); return decJSON(k, "data/s" + m[1] + ".enc"); }
+    if (path === "data/codes.json") return CODES ? decJSON(CODES, "data/codes.enc") : Promise.resolve({});
+    return Promise.resolve(undefined);
+  };
+  // fotos cifradas: se descifran al aparecer en pantalla (en la ficha, de inmediato)
+  var cache = new Map();
+  async function load(el){
+    var p = el.getAttribute("data-enc"); if (!p) return; el.removeAttribute("data-enc");
+    try {
+      var url = cache.get(p);
+      if (!url){
+        var m = p.match(/^fotos\/s([^\/]+)\//), key = m && KEYS[decodeURIComponent(m[1])]; if (!key) return;
+        var r = await fetch(p); if (!r.ok) return;
+        var plain = await dec(key, await r.arrayBuffer());
+        url = URL.createObjectURL(new Blob([plain], { type: "image/jpeg" })); cache.set(p, url);
+      }
+      el.src = url; var a = el.closest("a"); if (a) a.href = url;
+    } catch (e) {}
+  }
+  var io = "IntersectionObserver" in window ? new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting){ io.unobserve(e.target); load(e.target); } }); }, { rootMargin: "400px 0px" }) : null;
+  function scan(root){ if (!root || !root.querySelectorAll) return; var list = root.matches && root.matches("img[data-enc]") ? [root] : root.querySelectorAll("img[data-enc]"); Array.prototype.forEach.call(list, function(el){ if (!io || el.closest("#sheetBody")) load(el); else io.observe(el); }); }
+  document.addEventListener("click", function(e){ var a = e.target.closest && e.target.closest("a.hd"); if (a && a.getAttribute("href") === "#") e.preventDefault(); }, true);
+
+  function startApp(){
+    if (MODE === "sede"){
+      var sid = Array.from(ALLOWED)[0];
+      try { localStorage.setItem("sede", JSON.stringify(sid)); } catch (e) {}
+      if (location.hash !== "#s" + sid) history.replaceState(null, "", "#s" + sid);
+    } else if (location.hash === "#master") history.replaceState(null, "", location.pathname);
+    new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if (n.nodeType === 1) scan(n); }); }); }).observe(document.body, { childList: true, subtree: true });
+    var src = $("mdi-app"), s = document.createElement("script"); s.textContent = src.textContent; document.body.appendChild(s);
+    $("mdi-lock").remove();
+    scan(document.body);
+    // botón para cerrar sesión (vuelve a pedir PIN)
+    var btns = document.querySelector("footer.actions .btns");
+    if (btns){ var b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Cerrar sesión (pedir PIN)"; b.onclick = function(){ try { sessionStorage.removeItem("mdi-keys"); localStorage.removeItem("mdi-keys"); } catch (e) {} location.reload(); }; btns.appendChild(b); }
+  }
+  function saved(){ try { return JSON.parse(sessionStorage.getItem("mdi-keys") || localStorage.getItem("mdi-keys") || "null"); } catch (e) { return null; } }
+  var sv = saved();
+  if (sv && sv.mode && (sv.mode === "master" || !hs || sv.sedes[hs])){
+    applyRaw(sv).then(startApp, function(){ try { sessionStorage.removeItem("mdi-keys"); localStorage.removeItem("mdi-keys"); } catch (e) {} });
+  } else { setTimeout(function(){ try { $("mdiPin").focus(); } catch (e) {} }, 50); }
+
+  $("mdiF").addEventListener("submit", async function(e){
+    e.preventDefault();
+    var pin = $("mdiPin").value.trim(); if (!pin) return;
+    if (fails >= 5){ $("mdiErr").textContent = "Demasiados intentos. Espera 30 segundos."; return; }
+    $("mdiB").disabled = true; $("mdiB").textContent = "Verificando…"; $("mdiErr").textContent = "";
+    try {
+      var raw = await tryPin(pin);
+      if (!raw){
+        fails++; $("mdiErr").textContent = "PIN incorrecto."; $("mdiPin").value = "";
+        if (fails >= 5) setTimeout(function(){ fails = 0; $("mdiErr").textContent = ""; }, 30000);
+      } else {
+        if (MODE === null && hs && raw.mode === "sede" && !raw.sedes[hs]) { /* PIN de otra sede: abre la suya */ }
+        await applyRaw(raw);
+        try { sessionStorage.setItem("mdi-keys", JSON.stringify(raw)); if ($("mdiR").checked) localStorage.setItem("mdi-keys", JSON.stringify(raw)); else localStorage.removeItem("mdi-keys"); } catch (e2) {}
+        startApp(); return;
+      }
+    } catch (err) { $("mdiErr").textContent = "No se pudo verificar. Revisa la conexión a internet."; }
+    $("mdiB").disabled = false; $("mdiB").textContent = "Entrar";
+  });
+})();
+</script>
+
+</body></html>
