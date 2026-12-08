@@ -1381,7 +1381,6 @@ $("syncBtn").addEventListener("click", syncClick);
   <h1 id="mdiT">Master de Inventario</h1>
   <p id="mdiP">Ingresa tu PIN de acceso</p>
   <input type="password" id="mdiPin" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="PIN" required>
-  <label><input type="checkbox" id="mdiR"> Recordar en este dispositivo</label>
   <button type="submit" id="mdiB">Entrar</button>
   <div class="err" id="mdiErr" role="alert"></div>
 </form></div>
@@ -1469,13 +1468,13 @@ $("syncBtn").addEventListener("click", syncClick);
     scan(document.body);
     // botón para cerrar sesión (vuelve a pedir PIN)
     var btns = document.querySelector("footer.actions .btns");
-    if (btns){ var b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Cerrar sesión (pedir PIN)"; b.onclick = function(){ try { sessionStorage.removeItem("mdi-keys"); localStorage.removeItem("mdi-keys"); } catch (e) {} location.reload(); }; btns.appendChild(b); }
+    if (btns){ var b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Cerrar sesión (pedir PIN)"; b.onclick = function(){ location.reload(); }; btns.appendChild(b); }
   }
-  function saved(){ try { return JSON.parse(sessionStorage.getItem("mdi-keys") || localStorage.getItem("mdi-keys") || "null"); } catch (e) { return null; } }
-  var sv = saved();
-  if (sv && sv.mode && (sv.mode === "master" || !hs || sv.sedes[hs])){
-    applyRaw(sv).then(startApp, function(){ try { sessionStorage.removeItem("mdi-keys"); localStorage.removeItem("mdi-keys"); } catch (e) {} });
-  } else { setTimeout(function(){ try { $("mdiPin").focus(); } catch (e) {} }, 50); }
+  // el PIN se pide SIEMPRE: no se guarda sesión; se borra la de versiones anteriores
+  try { sessionStorage.removeItem("mdi-keys"); localStorage.removeItem("mdi-keys"); } catch (e) {}
+  // si el navegador restaura la página con "atrás", se recarga para volver a pedir el PIN
+  window.addEventListener("pageshow", function(e){ if (e.persisted) location.reload(); });
+  setTimeout(function(){ try { $("mdiPin").focus(); } catch (e) {} }, 50);
 
   $("mdiF").addEventListener("submit", async function(e){
     e.preventDefault();
@@ -1490,7 +1489,6 @@ $("syncBtn").addEventListener("click", syncClick);
       } else {
         if (MODE === null && hs && raw.mode === "sede" && !raw.sedes[hs]) { /* PIN de otra sede: abre la suya */ }
         await applyRaw(raw);
-        try { sessionStorage.setItem("mdi-keys", JSON.stringify(raw)); if ($("mdiR").checked) localStorage.setItem("mdi-keys", JSON.stringify(raw)); else localStorage.removeItem("mdi-keys"); } catch (e2) {}
         startApp(); return;
       }
     } catch (err) { $("mdiErr").textContent = "No se pudo verificar. Revisa la conexión a internet."; }
